@@ -36,9 +36,8 @@ from chesslab.chesscom import ChessComClient, fetch_available_months, fetch_mont
 from chesslab.http import ApiError
 from chesslab.records import classify_result
 from chesslab.settings import YearMonth
-from chesslab.store import VisitedLog
+from chesslab.store import KeyedJsonl, VisitedLog
 from trap_immunity import config
-from trap_immunity.storage import KeyedJsonl
 from trap_immunity.traps import TRAPS, Trap, TrapDetector
 
 logger = logging.getLogger(__name__)
