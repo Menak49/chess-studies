@@ -1,0 +1,293 @@
+"""The models of the study, each a within-player comparison.
+
+The unit is a game played inside a session, right after another. Its outcome
+(accuracy, blunder rate, result against expectation, time spent per move) is
+regressed on the previous game's result, the reference being a win, with a
+fixed effect per (player, time control) and these controls:
+
+* the rank of the game in the session, as dummies: late games are worse for
+  everybody (fatigue), and losses are not spread evenly across ranks;
+* the rating gap to the opponent: after a loss the rating drops and the next
+  opponent is a little weaker, which would flatter the next game;
+* the player's rating relative to their own mean over the window, a slow
+  trend (improving or sliding) that the fixed effect would otherwise miss;
+* the colour.
+
+Comparing a game after a loss with a game after a win, rather than with the
+first game of a session, is what keeps the selection of who plays on from
+driving the result: both groups chose to play again.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from tilt import config
+from tilt.statistics import Estimate, Fit, within_fit
+
+CONTROLS = ["rating_gap", "rating_drift", "white"]
+
+#: Outcomes, with whether they need the engine and how they are written.
+OUTCOMES: dict[str, tuple[bool, str]] = {
+    "accuracy": (True, "accuracy (points)"),
+    "blunder_rate": (True, "blunders per 100 moves"),
+    "surplus": (False, "score minus Elo expectation"),
+    "log_think": (False, "time per move, % (100 x log)"),
+}
+
+
+def rank_columns(frame: pd.DataFrame) -> list[str]:
+    """Dummies for ranks 3 to MAX_SESSION_RANK+, rank 2 being the reference."""
+    names = []
+    for rank in range(3, config.MAX_SESSION_RANK + 1):
+        name = f"rank_{rank}"
+        if rank < config.MAX_SESSION_RANK:
+            frame[name] = (frame["session_rank"] == rank).astype(float)
+        else:
+            frame[name] = (frame["session_rank"] >= rank).astype(float)
+        names.append(name)
+    return names
+
+
+def session_sample(frame: pd.DataFrame, outcome: str) -> pd.DataFrame:
+    """Games played right after another one of the same session."""
+    sample = frame[frame["in_session"] & (frame["session_rank"] >= 2)].copy()
+    if OUTCOMES[outcome][0]:
+        sample = sample[sample["in_run"]]
+    return sample.dropna(subset=[outcome])
+
+
+def _weight(outcome: str) -> str | None:
+    # Engine-free outcomes use every game, so players are weighted equally;
+    # the scored run is capped per player already.
+    return None if OUTCOMES[outcome][0] else "player_weight"
+
+
+@dataclass(frozen=True)
+class EffectRow:
+    model: str
+    outcome: str
+    term: str
+    estimate: Estimate
+    games: int
+    players: int
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "model": self.model,
+            "outcome": self.outcome,
+            "term": self.term,
+            "estimate": round(self.estimate.value, 4),
+            "std_error": round(self.estimate.std_error, 4),
+            "ci_low": round(self.estimate.ci_low, 4),
+            "ci_high": round(self.estimate.ci_high, 4),
+            "p_value": round(self.estimate.p_value, 4),
+            "games": self.games,
+            "players": self.players,
+        }
+
+
+def _rows(model: str, outcome: str, fit: Fit, terms: dict[str, str]) -> list[EffectRow]:
+    return [
+        EffectRow(model, outcome, label, fit.estimate(name), fit.observations, fit.clusters)
+        for name, label in terms.items()
+        if name in fit.names
+    ]
+
+
+def main_effects(frame: pd.DataFrame) -> list[EffectRow]:
+    """After a loss and after a draw against after a win, for every outcome."""
+    rows: list[EffectRow] = []
+    for outcome in OUTCOMES:
+        sample = session_sample(frame, outcome)
+        if sample.empty:
+            continue
+        regressors = ["after_loss", "after_draw", *rank_columns(sample), *CONTROLS]
+        fit = within_fit(sample, outcome, regressors, weight=_weight(outcome))
+        rows += _rows("main", outcome, fit, {"after_loss": "loss", "after_draw": "draw"})
+    return rows
+
+
+def form_control(frame: pd.DataFrame) -> list[EffectRow]:
+    """The loss effect on accuracy, without and with the previous game's accuracy.
+
+    A loss is partly a symptom: a player having a bad day plays badly, loses,
+    and plays badly again, with no tilt at all. Holding the previous game's
+    accuracy fixed compares losses and wins played equally well, which leaves
+    the effect of the result itself. Both fits use the same games.
+    """
+    sample = session_sample(frame, "accuracy").dropna(subset=["previous_accuracy"])
+    if sample.empty:
+        return []
+    base = ["after_loss", "after_draw", *rank_columns(sample), *CONTROLS]
+    rows = []
+    for model, regressors in (("same games", base), ("+ previous accuracy", [*base, "previous_accuracy"])):
+        fit = within_fit(sample, "accuracy", regressors)
+        rows += _rows(model, "accuracy", fit, {"after_loss": "loss", "previous_accuracy": "previous accuracy"})
+    return rows
+
+
+def by_gap(frame: pd.DataFrame) -> list[EffectRow]:
+    """The loss effect inside each bin of the wait before the next game."""
+    labels = [label for _, label in config.GAP_BINS]
+    rows: list[EffectRow] = []
+    for outcome in OUTCOMES:
+        sample = session_sample(frame, outcome).dropna(subset=["gap_bin"])
+        if sample.empty:
+            continue
+        bins, losses = [], {}
+        for index, label in enumerate(labels):
+            inside = (sample["gap_bin"] == label).astype(float)
+            if index:
+                sample[f"bin_{index}"] = inside
+                bins.append(f"bin_{index}")
+            sample[f"loss_bin_{index}"] = inside * sample["after_loss"]
+            losses[f"loss_bin_{index}"] = label
+        regressors = [*losses, *bins, "after_draw", *rank_columns(sample), *CONTROLS]
+        fit = within_fit(sample, outcome, regressors, weight=_weight(outcome))
+        rows += _rows("by gap", outcome, fit, losses)
+    return rows
+
+
+def by_streak(frame: pd.DataFrame) -> list[EffectRow]:
+    """One, two, three or more losses in a row, against after a win."""
+    rows: list[EffectRow] = []
+    for outcome in OUTCOMES:
+        sample = session_sample(frame, outcome)
+        if sample.empty:
+            continue
+        terms = {}
+        for count in range(1, config.MAX_STREAK + 1):
+            name = f"streak_{count}"
+            if count < config.MAX_STREAK:
+                sample[name] = (sample["loss_streak"] == count).astype(float)
+                terms[name] = str(count)
+            else:
+                sample[name] = (sample["loss_streak"] >= count).astype(float)
+                terms[name] = f"{count}+"
+        regressors = [*terms, "after_draw", *rank_columns(sample), *CONTROLS]
+        fit = within_fit(sample, outcome, regressors, weight=_weight(outcome))
+        rows += _rows("by streak", outcome, fit, terms)
+    return rows
+
+
+def by_group(frame: pd.DataFrame) -> list[EffectRow]:
+    """The loss effect in each rating group, from one fit per outcome."""
+    rows: list[EffectRow] = []
+    labels = [label for _, _, label in config.REPORT_GROUPS]
+    for outcome in OUTCOMES:
+        sample = session_sample(frame, outcome).dropna(subset=["report_group"])
+        if sample.empty:
+            continue
+        terms = {}
+        for index, label in enumerate(labels):
+            name = f"loss_group_{index}"
+            sample[name] = (sample["report_group"] == label).astype(float) * sample["after_loss"]
+            terms[name] = label
+        regressors = [*terms, "after_draw", *rank_columns(sample), *CONTROLS]
+        fit = within_fit(sample, outcome, regressors, weight=_weight(outcome))
+        rows += _rows("by rating group", outcome, fit, terms)
+    return rows
+
+
+def by_cadence(frame: pd.DataFrame) -> list[EffectRow]:
+    rows: list[EffectRow] = []
+    for outcome in OUTCOMES:
+        sample = session_sample(frame, outcome)
+        if sample.empty:
+            continue
+        terms = {}
+        for cadence in config.OUTCOME_TIME_CLASSES:
+            name = f"loss_{cadence}"
+            sample[name] = (sample["time_class"] == cadence).astype(float) * sample["after_loss"]
+            terms[name] = cadence
+        regressors = [*terms, "after_draw", *rank_columns(sample), *CONTROLS]
+        fit = within_fit(sample, outcome, regressors, weight=_weight(outcome))
+        rows += _rows("by cadence", outcome, fit, terms)
+    return rows
+
+
+def behaviour(frame: pd.DataFrame) -> list[EffectRow]:
+    """What a loss does to the decision to play on, and to how soon.
+
+    `continued` is whether another game followed in the session; `log_next_gap`
+    is how long the player waited before it, for games that were followed.
+    Both include the first game of a session, so rank 1 joins the dummies.
+    """
+    data = frame[frame["session_rank"] >= 1].copy()
+    data["continued_share"] = data["continued"].map({True: 1.0, False: 0.0})
+    data["log_next_gap"] = np.log1p(data["next_gap_seconds"])
+    data["lost"] = (data["result"] == "loss").astype(float)
+    data["drew"] = (data["result"] == "draw").astype(float)
+    ranks = []
+    for rank in range(2, config.MAX_SESSION_RANK + 1):
+        name = f"at_rank_{rank}"
+        data[name] = (
+            data["session_rank"] >= rank if rank == config.MAX_SESSION_RANK
+            else data["session_rank"] == rank
+        ).astype(float)
+        ranks.append(name)
+    rows: list[EffectRow] = []
+    for outcome, label in (("continued_share", "plays on"), ("log_next_gap", "log wait before next")):
+        fit = within_fit(data, outcome, ["lost", "drew", *ranks, *CONTROLS], weight="player_weight")
+        rows += _rows("behaviour", label, fit, {"lost": "loss", "drew": "draw"})
+    return rows
+
+
+def accuracy_scale(frame: pd.DataFrame) -> dict[str, float]:
+    """How many rating points one point of accuracy separates, between players.
+
+    Gives the within-player effects a familiar unit. It is a cross-section of
+    player means, per cadence, so it is an order of magnitude, not a conversion.
+    """
+    scale = {}
+    scored = frame.dropna(subset=["accuracy"])
+    for cadence, cell in scored.groupby("time_class"):
+        means = cell.groupby("username").agg(accuracy=("accuracy", "mean"), rating=("rating", "mean"),
+                                             games=("accuracy", "size"))
+        means = means[means["games"] >= 10]
+        if len(means) < 10:
+            continue
+        slope = float(np.polyfit(means["rating"], means["accuracy"], 1)[0])
+        scale[cadence] = 1.0 / slope if slope > 0 else float("nan")
+    return scale
+
+
+def describe(frame: pd.DataFrame) -> pd.DataFrame:
+    """Raw means by previous result, before any control: what the naive comparison says."""
+    sample = frame[frame["in_session"] & frame["in_run"]].dropna(subset=["accuracy"])
+    rows = []
+    for result, cell in sample.groupby("previous_result"):
+        rows.append({
+            "previous_result": result,
+            "games": len(cell),
+            "players": cell["username"].nunique(),
+            "accuracy": round(cell["accuracy"].mean(), 2),
+            "blunder_rate": round(cell["blunder_rate"].mean(), 2),
+            "score": round(cell["score"].mean(), 3),
+            "expected": round(cell["expected"].mean(), 3),
+        })
+    return pd.DataFrame(rows)
+
+
+def sample_summary(frame: pd.DataFrame, timelines: list[dict]) -> dict[str, object]:
+    games = sum(len(player["games"]) for player in timelines)
+    in_session = frame[frame["in_session"]]
+    gaps = in_session["gap_seconds"].dropna()
+    return {
+        "players": len(timelines),
+        "live_games": games,
+        "scorable_games": len(frame),
+        "scored_games": int(frame["accuracy"].notna().sum()),
+        "sessions": int(frame.groupby("username")["session"].nunique().sum()),
+        "share_in_session": round(float(frame["in_session"].mean()), 3),
+        "median_gap_seconds": float(gaps.median()) if len(gaps) else float("nan"),
+        "gap_bin_shares": in_session["gap_bin"].value_counts(normalize=True).round(3).to_dict(),
+        "players_by_cadence": {
+            name: int(count) for name, count in
+            pd.Series([player["main_time_class"] for player in timelines]).value_counts().items()
+        },
+    }
