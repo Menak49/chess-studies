@@ -152,6 +152,40 @@ def by_gap(frame: pd.DataFrame) -> list[EffectRow]:
     return rows
 
 
+#: The split that answers the question as asked: relaunching at once or not.
+FAST_GAP_SECONDS = 30
+
+
+def gap_contrast(frame: pd.DataFrame) -> list[EffectRow]:
+    """The loss effect after a quick relaunch, after a longer wait, and their difference.
+
+    The five bins of `by_gap` each carry wide intervals; a single split at 30
+    seconds tests whether waiting changes the effect at all.
+    """
+    rows: list[EffectRow] = []
+    for outcome in OUTCOMES:
+        sample = session_sample(frame, outcome).dropna(subset=["gap_seconds"])
+        if sample.empty:
+            continue
+        fast = (sample["gap_seconds"] < FAST_GAP_SECONDS).astype(float)
+        sample["fast"] = fast
+        sample["loss_fast"] = fast * sample["after_loss"]
+        sample["loss_slow"] = (1 - fast) * sample["after_loss"]
+        regressors = ["loss_fast", "loss_slow", "fast", "after_draw", *rank_columns(sample), *CONTROLS]
+        fit = within_fit(sample, outcome, regressors, weight=_weight(outcome))
+        rows += _rows("gap contrast", outcome, fit, {
+            "loss_fast": f"under {FAST_GAP_SECONDS} s",
+            "loss_slow": f"{FAST_GAP_SECONDS} s or more",
+        })
+        if {"loss_fast", "loss_slow"} <= set(fit.names):
+            weights = np.zeros(len(fit.names))
+            weights[fit.names.index("loss_slow")] = 1.0
+            weights[fit.names.index("loss_fast")] = -1.0
+            rows.append(EffectRow("gap contrast", outcome, "waiting minus quick",
+                                  fit.contrast(weights), fit.observations, fit.clusters))
+    return rows
+
+
 def by_streak(frame: pd.DataFrame) -> list[EffectRow]:
     """One, two, three or more losses in a row, against after a win."""
     rows: list[EffectRow] = []
