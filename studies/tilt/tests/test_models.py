@@ -54,7 +54,7 @@ def synthetic_frame(effect: float, seed: int = 1) -> pd.DataFrame:
                 "session": index // 10, "session_rank": session_rank,
                 "previous_result": previous if in_session else None, "previous_result_code": None,
                 "loss_streak": streak, "continued": session_rank < 10, "next_gap_seconds": 5.0,
-                "last_result": previous, "last_same_pool": True if previous else None,
+                "rematch": bool(index % 3 == 0), "last_result": previous, "last_same_pool": True if previous else None,
                 "accuracy": accuracy, "acpl": 50.0, "blunders": 1, "moves_scored": 30,
                 "previous_accuracy": np.nan,
             })
@@ -73,6 +73,6 @@ def test_main_effect_finds_an_injected_drop_and_none_when_absent():
 
 def test_every_model_runs_on_a_synthetic_frame():
     frame = synthetic_frame(1.0)
-    for model in (analysis.by_gap, analysis.gap_contrast, analysis.persistence, analysis.by_streak, analysis.by_group, analysis.by_cadence,
+    for model in (analysis.by_gap, analysis.gap_contrast, analysis.persistence, analysis.by_opponent, analysis.by_streak, analysis.by_group, analysis.by_cadence,
                   analysis.behaviour):
         assert model(frame)

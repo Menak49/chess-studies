@@ -108,6 +108,8 @@ def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], di
                 "next_gap_seconds": follower.gap_seconds if item.continued else np.nan,
                 "last_result": item.last_result,
                 "last_same_pool": item.last_same_pool,
+                # The same opponent as the game just before: a rematch.
+                "rematch": index > 0 and linked[index - 1].game.opponent == game.opponent,
                 "accuracy": scores.get("accuracy", np.nan),
                 "acpl": scores.get("acpl", np.nan),
                 "blunders": scores.get("blunders", np.nan),

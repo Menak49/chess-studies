@@ -191,6 +191,32 @@ def gap_contrast(frame: pd.DataFrame) -> list[EffectRow]:
     return rows
 
 
+def by_opponent(frame: pd.DataFrame) -> list[EffectRow]:
+    """The loss effect against the same opponent again and against a new one.
+
+    After a loss, a player often asks the winner for a rematch. An opponent who
+    just won may be stronger than their rating says (a new account, a player
+    improving fast), and would win again with no tilt at all. Against a new
+    opponent that link is gone, so the effect there is the cleaner measure.
+    """
+    rows: list[EffectRow] = []
+    for outcome in OUTCOMES:
+        sample = session_sample(frame, outcome)
+        if sample.empty:
+            continue
+        rematch = sample["rematch"].astype(float)
+        sample["is_rematch"] = rematch
+        sample["loss_rematch"] = rematch * sample["after_loss"]
+        sample["loss_new"] = (1 - rematch) * sample["after_loss"]
+        sample["draw_rematch"] = rematch * sample["after_draw"]
+        regressors = ["loss_rematch", "loss_new", "is_rematch", "after_draw", "draw_rematch",
+                      *rank_columns(sample), *CONTROLS]
+        fit = within_fit(sample, outcome, regressors, weight=_weight(outcome))
+        rows += _rows("by opponent", outcome, fit,
+                      {"loss_rematch": "same opponent", "loss_new": "new opponent"})
+    return rows
+
+
 def by_streak(frame: pd.DataFrame) -> list[EffectRow]:
     """One, two, three or more losses in a row, against after a win."""
     rows: list[EffectRow] = []
