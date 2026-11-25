@@ -1,7 +1,7 @@
 """Command line entry point of the tilt study.
 
-    collect   api.chess.com  -> data/tilt/raw/timelines.jsonl, scored_games.jsonl
-    evaluate  Stockfish      -> data/tilt/processed/evaluations.csv
+    collect   api.chess.com  -> data/tilt/raw/timelines.jsonl
+    evaluate  Stockfish      -> data/tilt/processed/evaluations.csv (first sample only)
     report    both           -> studies/tilt/reports/ (tables, figures, report.md)
 
 Every command resumes where the previous run stopped.
@@ -31,7 +31,7 @@ def configure_logging(verbose: bool = False) -> None:
 
 def run_collect(args: argparse.Namespace) -> int:
     from chesslab.chesscom import ChessComClient
-    from chesslab.store import GameStore, VisitedLog
+    from chesslab.store import VisitedLog
     from tilt.crawl import ChessComArchives, PlayerSampler, open_timelines
     from tilt.seeds import load_seeds
     from tilt.timeline import window_bounds
@@ -39,17 +39,19 @@ def run_collect(args: argparse.Namespace) -> int:
     logger = logging.getLogger("collect")
     timelines = open_timelines()
     logger.info("%d players stored so far", len(timelines))
+    first = config.first_sample_path()
+    revisit = [row["username"] for row in open_timelines(first).read_all()] if first.exists() else []
     with ChessComClient(min_interval_seconds=args.min_interval) as client:
         sampler = PlayerSampler(
-            ChessComArchives(client), timelines, GameStore(config.games_path()),
-            VisitedLog(config.visited_path()), rng=random.Random(args.seed),
-            per_band=args.per_band, max_requests=args.max_requests,
+            ChessComArchives(client), timelines, VisitedLog(config.visited_path()),
+            rng=random.Random(args.seed), per_stratum=args.per_stratum,
+            max_requests=args.max_requests,
         )
         seeds = load_seeds(client, config.seed_cache_dir(), window_bounds()[0], args.seed)
-        stats = sampler.crawl(seeds)
-    logger.info("done: %s, bands %s", stats.as_dict(), sampler.progress)
+        stats = sampler.crawl(seeds, revisit)
+    logger.info("done: %s, strata %s", stats.as_dict(), sampler.progress)
     config.crawl_stats_path().write_text(
-        json.dumps({**stats.as_dict(), "bands": sampler.progress}, indent=2), encoding="utf-8"
+        json.dumps({**stats.as_dict(), "strata": sampler.progress}, indent=2), encoding="utf-8"
     )
     return 0
 
@@ -82,13 +84,13 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     collect = commands.add_parser("collect", help="sample players and read their window")
-    collect.add_argument("--per-band", type=int, default=config.PLAYERS_PER_BAND)
+    collect.add_argument("--per-stratum", type=int, default=config.PLAYERS_PER_STRATUM)
     collect.add_argument("--max-requests", type=int, default=20_000)
     collect.add_argument("--min-interval", type=float, default=0.0)
     collect.add_argument("--seed", type=int, default=20260901)
     collect.set_defaults(handler=run_collect)
 
-    evaluate = commands.add_parser("evaluate", help="score the selected games with Stockfish")
+    evaluate = commands.add_parser("evaluate", help="score the first sample's runs with Stockfish")
     evaluate.add_argument("--engine", type=Path, default=settings.ENGINE_PATH)
     evaluate.add_argument("--workers", type=int, default=4)
     evaluate.add_argument("--limit", type=int, default=0, help="score at most this many games")

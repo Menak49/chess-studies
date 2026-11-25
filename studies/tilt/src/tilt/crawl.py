@@ -3,13 +3,13 @@
 The walk starts from club rosters and then follows the opponent graph, as
 elo-drift does, but what it keeps is different: a visited player is either
 kept whole (every live game of `config.WINDOW`) or not at all. A player is kept
-when they have enough scorable games and the band of their main cadence still
-wants players.
+when they have enough counted games and the stratum of their main cadence and
+rating still wants players.
 
-Opponents met in a game join the frontier of the band their rating in that
-game falls in, and the walk always draws from the band that is furthest from
-its quota. That is what fills the thin bands at both ends of the rating range
-instead of the crowded middle alone.
+Opponents met in a game join the frontier of the stratum of that game's
+cadence and their rating in it, and the walk always draws from the stratum
+that is furthest from its quota. That is what fills bullet and the thin bands
+at both ends of the rating range instead of the crowded middle of rapid alone.
 
 Meeting players through games favours the ones who play a lot. For this study
 that is close to the population of interest, players who play sessions, but it
@@ -23,20 +23,22 @@ import random
 import statistics
 from collections import Counter, defaultdict, deque
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from chesslab.chesscom import ChessComClient, fetch_monthly_archive
 from chesslab.http import ApiError
-from chesslab.records import GameRecord, classify_result, count_plies
 from chesslab.settings import YearMonth
-from chesslab.store import GameStore, KeyedJsonl, VisitedLog
+from chesslab.store import KeyedJsonl, VisitedLog
 from tilt import config
 from tilt.timeline import TimelineGame, build_timeline
 
 logger = logging.getLogger(__name__)
 
-#: Candidates kept per band; beyond this, new opponents are dropped.
-MAX_FRONTIER_PER_BAND = 50_000
+#: Candidates kept per stratum; beyond this, new opponents are dropped.
+MAX_FRONTIER_PER_STRATUM = 50_000
+
+Stratum = tuple[str, int]
 
 
 class ArchiveSource(Protocol):
@@ -51,8 +53,8 @@ class ChessComArchives:
         return fetch_monthly_archive(self._client, username, month)
 
 
-def open_timelines() -> KeyedJsonl:
-    return KeyedJsonl(config.timelines_path(), lambda row: row["username"])
+def open_timelines(path: Path | None = None) -> KeyedJsonl:
+    return KeyedJsonl(path or config.timelines_path(), lambda row: row["username"])
 
 
 @dataclass
@@ -62,8 +64,7 @@ class CrawlStats:
     players_kept: int = 0
     too_few_games: int = 0
     outside_window: int = 0
-    band_full: int = 0
-    games_stored: int = 0
+    stratum_full: int = 0
     failures: int = 0
 
     def as_dict(self) -> dict[str, int]:
@@ -71,83 +72,48 @@ class CrawlStats:
 
 
 def main_cadence(games: list[TimelineGame]) -> str:
-    """The scorable cadence a player played most, blitz on a tie."""
-    counts = Counter(game.time_class for game in games if game.scorable)
-    return max(config.OUTCOME_TIME_CLASSES, key=lambda name: (counts[name], name == "blitz"))
+    """The live cadence a player played most counted games at, blitz on a tie."""
+    counts = Counter(game.time_class for game in games if game.counted)
+    return max(config.LIVE_TIME_CLASSES, key=lambda name: (counts[name], name == "blitz"))
 
 
 def player_rating(games: list[TimelineGame], cadence: str) -> int | None:
-    """Median rating over the player's scorable games of one cadence."""
-    ratings = [game.rating for game in games if game.scorable and game.time_class == cadence]
+    """Median rating over the player's counted games of one cadence."""
+    ratings = [game.rating for game in games if game.counted and game.time_class == cadence]
     ratings = [rating for rating in ratings if rating]
     return int(statistics.median(ratings)) if ratings else None
 
 
-def scored_run(games: list[TimelineGame], rng: random.Random) -> list[TimelineGame]:
-    """The scorable games sent to the engine: all of them, or one contiguous run.
-
-    A run rather than a random subset keeps each game next to the one before
-    it, so that the previous game's own accuracy is known too.
-    """
-    scorable = [game for game in games if game.scorable]
-    size = config.MAX_SCORED_GAMES_PER_PLAYER
-    if len(scorable) <= size:
-        return scorable
-    start = rng.randrange(len(scorable) - size + 1)
-    return scorable[start:start + size]
-
-
-def game_record(raw: dict[str, Any], month: YearMonth) -> GameRecord:
-    white, black = raw["white"], raw["black"]
-    accuracies = raw.get("accuracies") or {}
-    return GameRecord(
-        game_id=raw.get("uuid") or raw["url"],
-        url=raw["url"],
-        platform="chesscom",
-        year=month.year,
-        month=str(month),
-        time_class=raw["time_class"],
-        time_control=str(raw.get("time_control", "")),
-        ply_count=count_plies(raw["pgn"]),
-        white_username=str(white["username"]).lower(),
-        white_rating=int(white["rating"]),
-        white_result=classify_result(str(white.get("result", ""))),
-        black_username=str(black["username"]).lower(),
-        black_rating=int(black["rating"]),
-        black_result=classify_result(str(black.get("result", ""))),
-        pgn=raw["pgn"],
-        reported_accuracy_white=accuracies.get("white"),
-        reported_accuracy_black=accuracies.get("black"),
-    )
+def stratum_label(stratum: Stratum) -> str:
+    return f"{stratum[0]} {stratum[1]}"
 
 
 class PlayerSampler:
-    """Fills each rating band with players read in full over the window."""
+    """Fills each (cadence, band) stratum with players read in full over the window."""
 
     def __init__(
         self,
         source: ArchiveSource,
         timelines: KeyedJsonl,
-        games: GameStore,
         log: VisitedLog,
         *,
         rng: random.Random | None = None,
-        per_band: int = config.PLAYERS_PER_BAND,
+        per_stratum: int = config.PLAYERS_PER_STRATUM,
         max_requests: int = 20_000,
         stall_requests: int = 3_000,
         max_consecutive_failures: int = 10,
     ) -> None:
         self._source = source
         self._timelines = timelines
-        self._games = games
         self._log = log
         self._rng = rng or random.Random(0)
-        self._per_band = per_band
+        self._per_stratum = per_stratum
         self._max_requests = max_requests
         self._stall_requests = stall_requests
         self._max_failures = max_consecutive_failures
-        self._kept: Counter[int] = Counter()
-        self._frontier: dict[int, list[str]] = defaultdict(list)
+        self._kept: Counter[Stratum] = Counter()
+        self._frontier: dict[Stratum, list[str]] = defaultdict(list)
+        self._revisit: deque[str] = deque()
         self._queued: set[str] = set()
         self._last_progress_at = 0
         self.stats = CrawlStats()
@@ -156,14 +122,16 @@ class PlayerSampler:
 
     @property
     def is_complete(self) -> bool:
-        return all(self._kept[band] >= self._per_band for band in config.bands())
+        return all(self._kept[stratum] >= self._per_stratum for stratum in config.strata())
 
     @property
     def progress(self) -> dict[str, int]:
-        return {str(band): self._kept[band] for band in config.bands()}
+        return {stratum_label(stratum): self._kept[stratum] for stratum in config.strata()}
 
-    def crawl(self, seeds: list[str]) -> CrawlStats:
+    def crawl(self, seeds: list[str], revisit: list[str] = ()) -> CrawlStats:
+        """Walk from the seeds; the players of `revisit` are read before anyone else."""
         self._resume()
+        self._revisit = deque(revisit)
         seed_queue = deque(seeds)
         failures = 0
         while not self.is_complete and self.stats.archives_read < self._max_requests:
@@ -188,7 +156,7 @@ class PlayerSampler:
             if self.stats.players_visited % 50 == 0:
                 self._log.save()
                 logger.info(
-                    "%d requests, %d visited, %d kept, bands %s",
+                    "%d requests, %d visited, %d kept, strata %s",
                     self.stats.archives_read, self.stats.players_visited,
                     self.stats.players_kept, self.progress,
                 )
@@ -199,16 +167,15 @@ class PlayerSampler:
         """Read a player's window; keep them if they qualify. Returns whether kept."""
         self._log.add(username)
         self.stats.players_visited += 1
-        raw_by_id: dict[str, tuple[dict[str, Any], YearMonth]] = {}
+        raw_games: list[dict[str, Any]] = []
         for month in config.WINDOW:
-            for raw in self._source.games(username, month):
-                raw_by_id[raw.get("uuid") or raw.get("url", "")] = (raw, month)
+            raw_games += self._source.games(username, month)
             self.stats.archives_read += 1
 
-        timeline = build_timeline((raw for raw, _ in raw_by_id.values()), username)
+        timeline = build_timeline(raw_games, username)
         self._queue_opponents(timeline)
 
-        if sum(game.scorable for game in timeline) < config.MIN_SCORABLE_GAMES:
+        if sum(game.counted for game in timeline) < config.MIN_COUNTED_GAMES:
             self.stats.too_few_games += 1
             return False
         cadence = main_cadence(timeline)
@@ -217,24 +184,18 @@ class PlayerSampler:
         if band is None:
             self.stats.outside_window += 1
             return False
-        if self._kept[band] >= self._per_band:
-            self.stats.band_full += 1
+        if self._kept[(cadence, band)] >= self._per_stratum:
+            self.stats.stratum_full += 1
             return False
 
-        run = scored_run(timeline, self._rng)
         self._timelines.add({
             "username": username,
             "main_time_class": cadence,
             "rating": rating,
             "band": band,
-            "scored_game_ids": [game.game_id for game in run],
             "games": [game.to_dict() for game in timeline],
         })
-        for game in run:
-            raw, month = raw_by_id[game.game_id]
-            if self._games.add(game_record(raw, month)):
-                self.stats.games_stored += 1
-        self._kept[band] += 1
+        self._kept[(cadence, band)] += 1
         self.stats.players_kept += 1
         self._last_progress_at = self.stats.archives_read
         return True
@@ -243,17 +204,22 @@ class PlayerSampler:
 
     def _resume(self) -> None:
         for row in self._timelines.read_all():
-            self._kept[row["band"]] += 1
+            self._kept[(row["main_time_class"], row["band"])] += 1
             self._queue_opponents([TimelineGame.from_dict(game) for game in row["games"]])
 
     def _next(self, seed_queue: deque[str]) -> str | None:
-        """A candidate from the band furthest from its quota, else a seed."""
+        """A player to read again, else a candidate from the stratum furthest
+        from its quota, else a seed."""
+        while self._revisit:
+            username = self._revisit.popleft()
+            if username not in self._log:
+                return username
         wanting = sorted(
-            (band for band in config.bands() if self._kept[band] < self._per_band),
-            key=lambda band: (self._kept[band], self._rng.random()),
+            (stratum for stratum in config.strata() if self._kept[stratum] < self._per_stratum),
+            key=lambda stratum: (self._kept[stratum], self._rng.random()),
         )
-        for band in wanting:
-            frontier = self._frontier[band]
+        for stratum in wanting:
+            frontier = self._frontier[stratum]
             while frontier:
                 username = self._pop_random(frontier)
                 if username not in self._log:
@@ -271,12 +237,13 @@ class PlayerSampler:
 
     def _queue_opponents(self, timeline: list[TimelineGame]) -> None:
         for game in timeline:
-            if game.time_class not in config.OUTCOME_TIME_CLASSES or not game.opponent_rating:
+            if not game.counted:
                 continue
             band = config.band_of(game.opponent_rating)
             if band is None or game.opponent in self._queued:
                 continue
-            if len(self._frontier[band]) >= MAX_FRONTIER_PER_BAND:
+            frontier = self._frontier[(game.time_class, band)]
+            if len(frontier) >= MAX_FRONTIER_PER_STRATUM:
                 continue
             self._queued.add(game.opponent)
-            self._frontier[band].append(game.opponent)
+            frontier.append(game.opponent)
