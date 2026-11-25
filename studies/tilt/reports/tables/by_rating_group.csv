@@ -1,0 +1,13 @@
+model,outcome,term,estimate,std_error,ci_low,ci_high,p_value,games,players
+by rating group,accuracy,400-999,0.0824,0.286,-0.4803,0.6451,0.7735,11596,324
+by rating group,accuracy,1000-1599,0.0584,0.19,-0.3153,0.4321,0.7587,11596,324
+by rating group,accuracy,1600-2199,-0.0186,0.1676,-0.3484,0.3111,0.9116,11596,324
+by rating group,blunder_rate,400-999,-0.0153,0.2786,-0.5634,0.5328,0.9563,11596,324
+by rating group,blunder_rate,1000-1599,0.0724,0.1747,-0.2712,0.416,0.6788,11596,324
+by rating group,blunder_rate,1600-2199,0.0948,0.1278,-0.1567,0.3463,0.4587,11596,324
+by rating group,surplus,400-999,0.0132,0.0081,-0.0027,0.029,0.1026,91449,324
+by rating group,surplus,1000-1599,0.0049,0.0093,-0.0134,0.0231,0.6014,91449,324
+by rating group,surplus,1600-2199,-0.0014,0.006,-0.0132,0.0104,0.8138,91449,324
+by rating group,log_think,400-999,-0.0504,0.0097,-0.0696,-0.0313,0.0,91449,324
+by rating group,log_think,1000-1599,-0.0456,0.0067,-0.0587,-0.0325,0.0,91449,324
+by rating group,log_think,1600-2199,-0.0404,0.0068,-0.0537,-0.027,0.0,91449,324

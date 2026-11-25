@@ -1,0 +1,4 @@
+previous_result,games,players,accuracy,blunder_rate,score,expected
+draw,520,236,86.17,5.68,0.537,0.508
+loss,5193,321,85.71,6.16,0.51,0.501
+win,5913,323,85.92,5.96,0.526,0.508
