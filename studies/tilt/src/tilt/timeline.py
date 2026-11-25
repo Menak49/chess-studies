@@ -5,7 +5,13 @@ module turns it into the sampled player's own timeline: one entry per live game,
 from that player's side, with when it started and ended. `link` then reads the
 timeline in order and gives each game its context: the result of the previous
 game, how long the player waited before starting this one, its rank in the
-session and the losing streak behind it.
+session, the losing streak behind it, and both ratings as they stood before it.
+
+chess.com archives give each side's rating *after* the game. A rating that
+already contains the game's result cannot set its expectation, so the rating
+before a game is read from the player's previous game in the same pool (same
+cadence and rules), and the opponent's is the opponent's rating after the game
+minus the opposite of the player's own change.
 """
 
 from __future__ import annotations
@@ -44,6 +50,10 @@ class TimelineGame:
     result: str
     result_code: str
     ply_count: int
+    #: Rated standard chess with both ratings known: the game enters the
+    #: result and time outcomes, at any live cadence.
+    counted: bool
+    #: Counted, at a cadence the engine scores (blitz, rapid), long enough.
     scorable: bool
     #: Mean seconds the player spent per move after the opening, from the clock.
     think_seconds: float | None
@@ -73,6 +83,14 @@ class LinkedGame:
     #: Whether the player started another game in the same session afterwards;
     #: None at the end of the window, where the answer is unknown.
     continued: bool | None
+    #: The game just before, even across a break, and whether it was played in
+    #: the same rating pool: the comparison that separates tilt from the rating.
+    last_result: str | None = None
+    last_same_pool: bool | None = None
+    #: Both ratings before the game; None for a player's first game of a pool
+    #: in the window, whose starting rating is unknown.
+    pre_rating: int | None = None
+    opponent_pre_rating: int | None = None
 
 
 def parse_game(raw: dict[str, Any], username: str) -> TimelineGame | None:
@@ -97,14 +115,17 @@ def parse_game(raw: dict[str, Any], username: str) -> TimelineGame | None:
     time_class = raw["time_class"]
     rules = str(raw.get("rules", ""))
     rated = bool(raw.get("rated"))
-    scorable = (
+    counted = (
         rules == "chess"
         and rated
-        and time_class in config.OUTCOME_TIME_CLASSES
         and raw.get("initial_setup", STANDARD_START) == STANDARD_START
-        and ply_count >= config.MIN_PLIES
         and bool(me.get("rating"))
         and bool(them.get("rating"))
+    )
+    scorable = (
+        counted
+        and time_class in config.ENGINE_TIME_CLASSES
+        and ply_count >= config.MIN_PLIES
     )
     time_control = str(raw.get("time_control", ""))
     return TimelineGame(
@@ -123,8 +144,9 @@ def parse_game(raw: dict[str, Any], username: str) -> TimelineGame | None:
         result=classify_result(str(me.get("result", ""))),
         result_code=str(me.get("result", "")),
         ply_count=ply_count,
+        counted=counted,
         scorable=scorable,
-        think_seconds=think_seconds(pgn, colour, time_control) if scorable else None,
+        think_seconds=think_seconds(pgn, colour, time_control) if counted else None,
     )
 
 
@@ -191,6 +213,7 @@ def link(timeline: list[TimelineGame], window_start: int, window_end: int) -> li
     rank = 0
     streak = 0
     previous: TimelineGame | None = None
+    pool_rating: dict[tuple[str, str], int] = {}
     for game in timeline:
         gap = None
         if previous is not None and game.start is not None:
@@ -207,6 +230,13 @@ def link(timeline: list[TimelineGame], window_start: int, window_end: int) -> li
             rank += 1
             streak = streak + 1 if previous.result == "loss" else 0
         in_session = not new_session
+        pool = (game.rules, game.time_class)
+        pre_rating = pool_rating.get(pool)
+        opponent_pre = None
+        if pre_rating is not None and game.rating and game.opponent_rating:
+            opponent_pre = game.opponent_rating + (game.rating - pre_rating)
+        if game.rating:
+            pool_rating[pool] = game.rating
         linked.append(
             LinkedGame(
                 game=game,
@@ -220,6 +250,12 @@ def link(timeline: list[TimelineGame], window_start: int, window_end: int) -> li
                 previous_result_code=previous.result_code if in_session else None,
                 loss_streak=streak,
                 continued=None,
+                last_result=previous.result if previous is not None else None,
+                last_same_pool=(
+                    (previous.rules, previous.time_class) == pool if previous is not None else None
+                ),
+                pre_rating=pre_rating if opponent_pre is not None else None,
+                opponent_pre_rating=opponent_pre,
             )
         )
         previous = game

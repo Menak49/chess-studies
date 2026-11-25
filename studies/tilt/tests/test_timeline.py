@@ -39,20 +39,26 @@ def test_parse_game_takes_the_sampled_players_side():
     assert game.rating == 1520 and game.opponent_rating == 1500
 
 
-def test_short_or_unrated_or_variant_games_are_not_scorable():
-    assert not parse_game(raw(pgn='[UTCDate "2026.09.02"]\n[UTCTime "10:00:00"]\n\n1. e4 e5 1-0'), "me").scorable
-    assert not parse_game(raw(rated=False), "me").scorable
-    assert not parse_game(raw(rules="chess960"), "me").scorable
-    assert not parse_game(raw(time_class="bullet"), "me").scorable
+def test_unrated_or_variant_games_are_not_counted():
+    assert not parse_game(raw(rated=False), "me").counted
+    assert not parse_game(raw(rules="chess960"), "me").counted
     assert parse_game(raw(time_class="daily"), "me") is None
+    bullet = parse_game(raw(time_class="bullet"), "me")
+    assert bullet.counted and not bullet.scorable and bullet.think_seconds is not None
 
 
-def game(start, end, result="win", game_id=None):
+def test_short_or_bullet_games_are_counted_but_not_scored_by_the_engine():
+    short = parse_game(raw(pgn='[UTCDate "2026.09.02"]\n[UTCTime "10:00:00"]\n\n1. e4 e5 1-0'), "me")
+    assert short.counted and not short.scorable
+
+
+def game(start, end, result="win", game_id=None, rating=1500, opponent_rating=1500,
+         time_class="blitz"):
     return TimelineGame(
-        game_id=game_id or str(start), url="", start=start, end=end, time_class="blitz",
-        time_control="180", rules="chess", rated=True, colour="white", rating=1500,
-        opponent="x", opponent_rating=1500, result=result, result_code=result,
-        ply_count=40, scorable=True, think_seconds=3.0,
+        game_id=game_id or str(start), url="", start=start, end=end, time_class=time_class,
+        time_control="180", rules="chess", rated=True, colour="white", rating=rating,
+        opponent="x", opponent_rating=opponent_rating, result=result, result_code=result,
+        ply_count=40, counted=True, scorable=True, think_seconds=3.0,
     )
 
 
@@ -87,3 +93,25 @@ def test_build_timeline_orders_and_deduplicates():
              raw(start="10:00:00", end=1788343300)]
     timeline = build_timeline(games, "me")
     assert [item.start for item in timeline] == [1788343200, 1788343500]
+
+
+def test_ratings_before_a_game_come_from_the_previous_game_of_the_pool():
+    # Archived ratings are after the game: 1500 -> 1508 after a win.
+    timeline = [
+        game(T0, T0 + 300, "win", rating=1500, opponent_rating=1490),
+        game(T0 + 310, T0 + 600, "win", rating=1508, opponent_rating=1530),
+        game(T0 + 610, T0 + 900, "loss", rating=1700, opponent_rating=1650, time_class="bullet"),
+    ]
+    linked = link(timeline, *WINDOW)
+    assert linked[0].pre_rating is None  # first game of the pool: unknown
+    assert (linked[1].pre_rating, linked[1].opponent_pre_rating) == (1500, 1538)
+    assert linked[2].pre_rating is None  # first bullet game
+    assert linked[2].last_result == "win" and linked[2].last_same_pool is False
+    assert linked[1].last_same_pool is True
+
+
+def test_the_last_result_is_kept_across_a_break():
+    timeline = [game(T0, T0 + 300, "loss"),
+                game(T0 + 300 + 2 * config.SESSION_BREAK_SECONDS, T0 + 4000, "win")]
+    linked = link(timeline, *WINDOW)
+    assert linked[1].previous_result is None and linked[1].last_result == "loss"

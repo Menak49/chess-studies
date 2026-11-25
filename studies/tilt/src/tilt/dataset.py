@@ -1,10 +1,10 @@
-"""The analysis frame: one row per scorable game of a sampled player.
+"""The analysis frame: one row per counted game of a sampled player.
 
-Each row carries the game's own measures (accuracy and blunders where the
-engine scored it, result, time spent per move) and its context from the
-timeline (previous result, gap, rank in the session, losing streak). The
-previous game's accuracy is joined too when the engine scored it, which is the
-case inside a player's scored run.
+Each row carries the game's own measures (result against the expectation of
+both ratings before it, time spent per move, and accuracy and blunders where
+the engine scored it) and its context from the timeline (previous result, gap,
+rank in the session, losing streak, last game across a break). The previous
+game's accuracy is joined too when the engine scored it.
 """
 
 from __future__ import annotations
@@ -61,13 +61,12 @@ def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], di
     rows: list[dict] = []
     for player in timelines:
         username = player["username"]
-        scored_ids = set(player["scored_game_ids"])
         games = [TimelineGame.from_dict(game) for game in player["games"]]
         linked = link(games, window_start, window_end)
         for index, item in enumerate(linked):
             game = item.game
             follower = linked[index + 1] if index + 1 < len(linked) else None
-            if not game.scorable:
+            if not game.counted:
                 continue
             scores = evaluations.get((game.game_id, username), {})
             if scores.get("moves_scored", 0) < config.MIN_MOVES_SCORED:
@@ -80,6 +79,7 @@ def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], di
                 previous = {}
             rows.append({
                 "username": username,
+                "player_cadence": player["main_time_class"],
                 "player_band": player["band"],
                 "player_rating": player["rating"],
                 "game_id": game.game_id,
@@ -87,12 +87,16 @@ def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], di
                 "time_class": game.time_class,
                 "time_control": game.time_control,
                 "colour": game.colour,
-                "rating": game.rating,
-                "opponent_rating": game.opponent_rating,
+                "rating": item.pre_rating,
+                "opponent_rating": item.opponent_pre_rating,
+                "rating_after": game.rating,
                 "result": game.result,
                 "result_code": game.result_code,
                 "score": RESULT_SCORE[game.result],
-                "expected": expected_score(game.rating, game.opponent_rating),
+                "expected": (
+                    expected_score(item.pre_rating, item.opponent_pre_rating)
+                    if item.pre_rating is not None else np.nan
+                ),
                 "think_seconds": game.think_seconds,
                 "gap_seconds": item.gap_seconds,
                 "session": item.session,
@@ -102,7 +106,8 @@ def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], di
                 "loss_streak": item.loss_streak,
                 "continued": item.continued,
                 "next_gap_seconds": follower.gap_seconds if item.continued else np.nan,
-                "in_run": game.game_id in scored_ids,
+                "last_result": item.last_result,
+                "last_same_pool": item.last_same_pool,
                 "accuracy": scores.get("accuracy", np.nan),
                 "acpl": scores.get("acpl", np.nan),
                 "blunders": scores.get("blunders", np.nan),
@@ -122,16 +127,18 @@ def add_derived(frame: pd.DataFrame) -> pd.DataFrame:
     frame["blunder_rate"] = 100.0 * frame["blunders"] / frame["moves_scored"]
     frame["log_think"] = np.log(frame["think_seconds"].where(frame["think_seconds"] > 0))
     frame["rating_gap"] = (frame["opponent_rating"] - frame["rating"]) / 100.0
-    frame["rating_drift"] = (
-        frame["rating"] - frame.groupby("username")["rating"].transform("mean")
-    ) / 100.0
+    pool = [frame["username"], frame["time_class"]]
+    frame["rating_drift"] = (frame["rating"] - frame.groupby(pool)["rating"].transform("mean")) / 100.0
     frame["white"] = (frame["colour"] == "white").astype(float)
     frame["gap_bin"] = frame["gap_seconds"].map(gap_bin)
+    frame["break_bin"] = frame["gap_seconds"].map(
+        lambda gap: None if gap is None or np.isnan(gap) else config.break_bin(gap)
+    )
     frame["in_session"] = frame["previous_result"].notna()
     frame["report_group"] = frame["player_rating"].map(config.report_group)
     for result in ("loss", "draw"):
         frame[f"after_{result}"] = (frame["previous_result"] == result).astype(float)
     # Each player weighs the same in the models that use every game, whatever
-    # their volume; the scored run is already capped, so it is left unweighted.
+    # their volume; the engine's runs are capped already, so left unweighted.
     frame["player_weight"] = 1.0 / frame.groupby("username")["game_id"].transform("size")
     return frame

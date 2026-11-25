@@ -34,9 +34,12 @@ WINDOW: tuple[YearMonth, ...] = (YearMonth(2026, 9), YearMonth(2026, 10))
 #: just lost when the next one starts. Daily games are not sessions and stay out.
 LIVE_TIME_CLASSES: tuple[str, ...] = ("bullet", "blitz", "rapid")
 
-#: Only these games are scored: rated standard chess at a cadence where move
-#: quality means something at depth 12, and long enough to be scored at all.
-OUTCOME_TIME_CLASSES: tuple[str, ...] = ("blitz", "rapid")
+#: The outcome is the result: every rated standard game counts, at the three
+#: cadences, and is compared with the expectation of both ratings before it.
+
+#: An engine check covers part of the games: rated standard chess at a cadence
+#: where move quality means something at depth 12, long enough to be scored.
+ENGINE_TIME_CLASSES: tuple[str, ...] = ("blitz", "rapid")
 MIN_PLIES = 20
 
 #: A side scored on fewer moves than this says too little to enter the analysis.
@@ -70,27 +73,33 @@ MAX_SESSION_RANK = 10
 #: Consecutive losses just before a game, pooled from this count on.
 MAX_STREAK = 3
 
+#: Breaks before the first game of a session, as (upper bound, label). A loss
+#: lowers the rating, and if that made the next expectation too low the effect
+#: would last across any break; tilt should fade. Comparing the loss effect
+#: inside a session with its effect after a long break separates the two.
+BREAK_BINS: tuple[tuple[int | None, str], ...] = (
+    (2 * 3600, "30 min-2 h"),
+    (12 * 3600, "2-12 h"),
+    (None, "12 h+"),
+)
+
 
 # --- The sample -------------------------------------------------------------
 
-#: Players are stratified on the rating of the cadence they play most, in
-#: 200-point bands, so that weak and strong players are both represented
-#: instead of the crowded middle alone.
+#: Players are stratified on the cadence they play most (bullet, blitz or
+#: rapid) and on their rating there, in 200-point bands, so that each cadence
+#: and both weak and strong players are represented, not the crowded middle of
+#: rapid alone.
 RATING_MIN = 400
 RATING_MAX = 2200
 BAND_WIDTH = 200
 
-#: Players wanted per band.
-PLAYERS_PER_BAND = 36
+#: Players wanted per (cadence, band) stratum.
+PLAYERS_PER_STRATUM = 36
 
-#: A player enters the sample only with this many scorable games in the window:
+#: A player enters the sample only with this many counted games in the window:
 #: a fixed effect per player needs several games to compare them with.
-MIN_SCORABLE_GAMES = 20
-
-#: At most this many of one player's scorable games are sent to the engine, as
-#: one contiguous run chosen at random, so that a prolific player does not
-#: outweigh a band and the games inside the run keep their predecessor.
-MAX_SCORED_GAMES_PER_PLAYER = 60
+MIN_COUNTED_GAMES = 20
 
 #: The rating groups of the report, as (low, high, label).
 REPORT_GROUPS: tuple[tuple[int, int, str], ...] = (
@@ -110,6 +119,19 @@ def bands() -> tuple[int, ...]:
     return tuple(range(RATING_MIN, RATING_MAX, BAND_WIDTH))
 
 
+def strata() -> tuple[tuple[str, int], ...]:
+    return tuple((cadence, band) for cadence in LIVE_TIME_CLASSES for band in bands())
+
+
+def break_bin(gap: float) -> str | None:
+    if gap < SESSION_BREAK_SECONDS:
+        return None
+    for bound, label in BREAK_BINS:
+        if bound is None or gap < bound:
+            return label
+    return None
+
+
 def report_group(rating: float) -> str | None:
     for low, high, label in REPORT_GROUPS:
         if low <= rating < high:
@@ -124,8 +146,14 @@ def timelines_path() -> Path:
     return DATA / "raw" / "timelines.jsonl"
 
 
+def first_sample_path() -> Path:
+    """The first sample, stratified on blitz and rapid only. Its players are
+    read again first, so that the engine scores of their games still join."""
+    return DATA / "v1" / "timelines.jsonl"
+
+
 def games_path() -> Path:
-    """The games sent to the engine, with their PGN (a `chesslab` GameStore)."""
+    """The games of the first sample sent to the engine, with their PGN."""
     return DATA / "raw" / "scored_games.jsonl"
 
 
