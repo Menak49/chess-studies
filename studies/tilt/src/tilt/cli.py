@@ -3,6 +3,7 @@
     collect   api.chess.com  -> data/tilt/raw/timelines.jsonl
     evaluate  Stockfish      -> data/tilt/processed/evaluations.csv (first sample only)
     report    both           -> studies/tilt/reports/ (tables, figures, report.md)
+    personal  one named player, outside the sample -> data/tilt/processed/personal/
 
 Every command resumes where the previous run stopped.
 """
@@ -77,6 +78,30 @@ def run_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_personal(args: argparse.Namespace) -> int:
+    from chesslab.chesscom import ChessComClient
+    from tilt.crawl import ChessComArchives
+    from tilt.personal import open_personal, personal_dir, personal_effects, read_player
+
+    logger = logging.getLogger("personal")
+    store = open_personal()
+    username = args.username.lower()
+    row = next((row for row in store.read_all() if row["username"] == username), None)
+    if row is None:
+        with ChessComClient() as client:
+            row = read_player(ChessComArchives(client), username)
+        store.add(row)
+    counted = sum(game["counted"] for game in row["games"])
+    logger.info("%s: %d live games, %d counted, mostly %s at %s",
+                username, len(row["games"]), counted, row["main_time_class"], row["rating"])
+    effects = personal_effects(row)
+    personal_dir().mkdir(parents=True, exist_ok=True)
+    path = personal_dir() / f"{username}.csv"
+    effects.to_csv(path, index=False)
+    logger.info("wrote %s", path)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="tilt", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -98,6 +123,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     report = commands.add_parser("report", help="write the tables, figures and report")
     report.set_defaults(handler=run_report)
+
+    personal = commands.add_parser("personal", help="measure one named player, outside the sample")
+    personal.add_argument("username")
+    personal.set_defaults(handler=run_personal)
     return parser
 
 
