@@ -1,7 +1,7 @@
 """Tables and figures of the study, rebuilt from whatever has been collected.
 
-Without evaluations the engine-free outcomes (result, time per move,
-behaviour) are still reported; accuracy and blunders join once `evaluate` ran.
+The outcomes that need no engine (result, time per move, behaviour) cover
+every counted game; accuracy and blunders cover the games the engine scored.
 """
 
 from __future__ import annotations
@@ -26,9 +26,10 @@ from tilt.analysis import (  # noqa: E402
     by_group,
     by_streak,
     describe,
-    gap_contrast,
     form_control,
+    gap_contrast,
     main_effects,
+    persistence,
     sample_summary,
 )
 from tilt.crawl import open_timelines  # noqa: E402
@@ -63,6 +64,7 @@ def generate_report() -> list[Path]:
         "by_streak": by_streak(frame),
         "by_rating_group": by_group(frame),
         "by_cadence": by_cadence(frame),
+        "persistence": persistence(frame),
         "behaviour": behaviour(frame),
     }
     frames = {}
@@ -92,10 +94,12 @@ def _csv(frame: pd.DataFrame, path: Path) -> Path:
 
 
 def plot_panels(frames: dict[str, pd.DataFrame], outcome: str, path: Path) -> Path | None:
-    """The effect of a loss on one outcome: by wait, by streak, by rating group."""
+    """The effect of a loss on one outcome, broken down five ways."""
     panels = [
         ("by_gap", "Wait before the next game"),
         ("by_streak", "Losses in a row"),
+        ("persistence", "Inside a session or after a break"),
+        ("by_cadence", "Cadence"),
         ("by_rating_group", "Player rating"),
     ]
     data = []
@@ -103,15 +107,20 @@ def plot_panels(frames: dict[str, pd.DataFrame], outcome: str, path: Path) -> Pa
         table = frames.get(name, pd.DataFrame())
         if table.empty:
             continue
-        rows = table[table["outcome"] == outcome]
+        rows = table[(table["outcome"] == outcome) & ~table["term"].str.contains("minus")]
         if not rows.empty:
             data.append((title, rows))
     if not data:
         return None
 
     label = OUTCOMES[outcome][1]
-    fig, axes = plt.subplots(1, len(data), figsize=(4.2 * len(data), 3.6), sharey=True)
-    axes = [axes] if len(data) == 1 else list(axes)
+    columns = min(3, len(data))
+    lines = -(-len(data) // columns)
+    fig, grid = plt.subplots(lines, columns, figsize=(4.4 * columns, 3.4 * lines), sharey=True,
+                             squeeze=False)
+    axes = list(grid.flat)
+    for axis in axes[len(data):]:
+        axis.set_visible(False)
     for axis, (title, rows) in zip(axes, data):
         positions = range(len(rows))
         if outcome == "log_think":  # a log difference reads as a percentage
@@ -128,10 +137,12 @@ def plot_panels(frames: dict[str, pd.DataFrame], outcome: str, path: Path) -> Pa
         for spine in ("left", "bottom"):
             axis.spines[spine].set_color(MUTED)
         axis.tick_params(colors=MUTED)
-    axes[0].set_ylabel(f"after a loss minus after a win\n{label}", fontsize=9, color=INK)
+    for line in range(lines):
+        axes[line * columns].set_ylabel(f"after a loss minus after a win\n{label}", fontsize=9,
+                                        color=INK)
     fig.text(0.01, 0.01, "Within-player estimates with 95% intervals, errors clustered by player.",
              fontsize=8, color=MUTED)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path

@@ -1,16 +1,19 @@
 """The models of the study, each a within-player comparison.
 
 The unit is a game played inside a session, right after another. Its outcome
-(accuracy, blunder rate, result against expectation, time spent per move) is
-regressed on the previous game's result, the reference being a win, with a
-fixed effect per (player, time control) and these controls:
+(result against expectation, time spent per move, and accuracy and blunder
+rate where the engine scored it) is regressed on the previous game's result,
+the reference being a win, with a fixed effect per (player, time control) and
+these controls:
 
 * the rank of the game in the session, as dummies: late games are worse for
   everybody (fatigue), and losses are not spread evenly across ranks;
-* the rating gap to the opponent: after a loss the rating drops and the next
-  opponent is a little weaker, which would flatter the next game;
-* the player's rating relative to their own mean over the window, a slow
-  trend (improving or sliding) that the fixed effect would otherwise miss;
+* the rating gap to the opponent, before the game: after a loss the rating
+  drops and the next opponent is a little weaker, which would flatter the
+  next game;
+* the player's rating before the game relative to their own mean in that pool
+  over the window, a slow trend (improving or sliding) that the fixed effect
+  would otherwise miss;
 * the colour.
 
 Comparing a game after a loss with a game after a win, rather than with the
@@ -32,10 +35,10 @@ CONTROLS = ["rating_gap", "rating_drift", "white"]
 
 #: Outcomes, with whether they need the engine and how they are written.
 OUTCOMES: dict[str, tuple[bool, str]] = {
-    "accuracy": (True, "accuracy (points)"),
-    "blunder_rate": (True, "blunders per 100 moves"),
     "surplus": (False, "score minus Elo expectation"),
     "log_think": (False, "time per move, % (100 x log)"),
+    "accuracy": (True, "accuracy (points)"),
+    "blunder_rate": (True, "blunders per 100 moves"),
 }
 
 
@@ -53,16 +56,18 @@ def rank_columns(frame: pd.DataFrame) -> list[str]:
 
 
 def session_sample(frame: pd.DataFrame, outcome: str) -> pd.DataFrame:
-    """Games played right after another one of the same session."""
+    """Games played right after another one of the same session.
+
+    A player's first game of a pool in the window has no known rating before
+    it, so no controls, and is left out.
+    """
     sample = frame[frame["in_session"] & (frame["session_rank"] >= 2)].copy()
-    if OUTCOMES[outcome][0]:
-        sample = sample[sample["in_run"]]
-    return sample.dropna(subset=[outcome])
+    return sample.dropna(subset=[outcome, *CONTROLS])
 
 
 def _weight(outcome: str) -> str | None:
     # Engine-free outcomes use every game, so players are weighted equally;
-    # the scored run is capped per player already.
+    # the engine's runs are capped per player already.
     return None if OUTCOMES[outcome][0] else "player_weight"
 
 
@@ -234,7 +239,7 @@ def by_cadence(frame: pd.DataFrame) -> list[EffectRow]:
         if sample.empty:
             continue
         terms = {}
-        for cadence in config.OUTCOME_TIME_CLASSES:
+        for cadence in config.LIVE_TIME_CLASSES:
             name = f"loss_{cadence}"
             sample[name] = (sample["time_class"] == cadence).astype(float) * sample["after_loss"]
             terms[name] = cadence
@@ -251,7 +256,7 @@ def behaviour(frame: pd.DataFrame) -> list[EffectRow]:
     is how long the player waited before it, for games that were followed.
     Both include the first game of a session, so rank 1 joins the dummies.
     """
-    data = frame[frame["session_rank"] >= 1].copy()
+    data = frame[frame["session_rank"] >= 1].dropna(subset=CONTROLS).copy()
     data["continued_share"] = data["continued"].map({True: 1.0, False: 0.0})
     data["log_next_gap"] = np.log1p(data["next_gap_seconds"])
     data["lost"] = (data["result"] == "loss").astype(float)
@@ -268,6 +273,49 @@ def behaviour(frame: pd.DataFrame) -> list[EffectRow]:
     for outcome, label in (("continued_share", "plays on"), ("log_next_gap", "log wait before next")):
         fit = within_fit(data, outcome, ["lost", "drew", *ranks, *CONTROLS], weight="player_weight")
         rows += _rows("behaviour", label, fit, {"lost": "loss", "drew": "draw"})
+    return rows
+
+
+def persistence(frame: pd.DataFrame) -> list[EffectRow]:
+    """The effect of the last game's result inside a session and after breaks.
+
+    A loss lowers the rating. If the rating after a loss understated the
+    player, the expectation of the next game would be too low and the result
+    would beat it, inside a session or a day later alike. Tilt, if any, should
+    fade with time. So the effect after a long break measures the rating
+    artefact, and the difference with the effect inside a session is the part
+    that is tilt. Only games whose last game was in the same rating pool enter,
+    since only then did that game move the rating the expectation uses.
+    """
+    labels = ["in session", *[label for _, label in config.BREAK_BINS]]
+    rows: list[EffectRow] = []
+    for outcome in ("surplus", "log_think", "accuracy"):
+        data = frame[(frame["session_rank"] >= 1) & frame["last_result"].notna()
+                     & (frame["last_same_pool"] == True)].copy()  # noqa: E712
+        data["context"] = np.where(data["in_session"], "in session", data["break_bin"])
+        data = data.dropna(subset=[outcome, *CONTROLS, "context"])
+        if data.empty:
+            continue
+        terms, dummies = {}, []
+        for index, label in enumerate(labels):
+            inside = (data["context"] == label).astype(float)
+            if index:
+                data[f"context_{index}"] = inside
+                dummies.append(f"context_{index}")
+            for result in ("loss", "draw"):
+                data[f"{result}_context_{index}"] = inside * (data["last_result"] == result)
+            terms[f"loss_context_{index}"] = label
+        draws = [f"draw_context_{index}" for index in range(len(labels))]
+        regressors = [*terms, *draws, *dummies, *rank_columns(data), *CONTROLS]
+        fit = within_fit(data, outcome, regressors, weight=_weight(outcome))
+        rows += _rows("persistence", outcome, fit, terms)
+        first, last = "loss_context_0", f"loss_context_{len(labels) - 1}"
+        if {first, last} <= set(fit.names):
+            weights = np.zeros(len(fit.names))
+            weights[fit.names.index(first)] = 1.0
+            weights[fit.names.index(last)] = -1.0
+            rows.append(EffectRow("persistence", outcome, f"in session minus {labels[-1]}",
+                                  fit.contrast(weights), fit.observations, fit.clusters))
     return rows
 
 
@@ -291,18 +339,19 @@ def accuracy_scale(frame: pd.DataFrame) -> dict[str, float]:
 
 
 def describe(frame: pd.DataFrame) -> pd.DataFrame:
-    """Raw means by previous result, before any control: what the naive comparison says."""
-    sample = frame[frame["in_session"] & frame["in_run"]].dropna(subset=["accuracy"])
+    """Raw means by cadence and previous result, before any control."""
+    sample = frame[frame["in_session"]].dropna(subset=["expected"])
     rows = []
-    for result, cell in sample.groupby("previous_result"):
+    for (cadence, result), cell in sample.groupby(["time_class", "previous_result"]):
         rows.append({
+            "time_class": cadence,
             "previous_result": result,
             "games": len(cell),
             "players": cell["username"].nunique(),
-            "accuracy": round(cell["accuracy"].mean(), 2),
-            "blunder_rate": round(cell["blunder_rate"].mean(), 2),
             "score": round(cell["score"].mean(), 3),
             "expected": round(cell["expected"].mean(), 3),
+            "think_seconds": round(cell["think_seconds"].median(), 2),
+            "accuracy": round(cell["accuracy"].mean(), 2),
         })
     return pd.DataFrame(rows)
 
@@ -314,11 +363,20 @@ def sample_summary(frame: pd.DataFrame, timelines: list[dict]) -> dict[str, obje
     return {
         "players": len(timelines),
         "live_games": games,
-        "scorable_games": len(frame),
-        "scored_games": int(frame["accuracy"].notna().sum()),
+        "counted_games": len(frame),
+        "counted_games_by_cadence": {
+            name: int(count) for name, count in frame["time_class"].value_counts().items()
+        },
+        "engine_scored_games": int(frame["accuracy"].notna().sum()),
         "sessions": int(frame.groupby("username")["session"].nunique().sum()),
         "share_in_session": round(float(frame["in_session"].mean()), 3),
         "median_gap_seconds": float(gaps.median()) if len(gaps) else float("nan"),
+        "median_gap_seconds_by_cadence": {
+            name: float(cell["gap_seconds"].median()) for name, cell in in_session.groupby("time_class")
+        },
+        "share_in_session_by_cadence": {
+            name: round(float(cell["in_session"].mean()), 3) for name, cell in frame.groupby("time_class")
+        },
         "gap_bin_shares": in_session["gap_bin"].value_counts(normalize=True).round(3).to_dict(),
         "players_by_cadence": {
             name: int(count) for name, count in

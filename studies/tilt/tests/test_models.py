@@ -29,6 +29,7 @@ def test_gap_bins_and_expected_score():
 def synthetic_frame(effect: float, seed: int = 1) -> pd.DataFrame:
     """Sessions of games where accuracy drops by `effect` after a loss."""
     rng = np.random.default_rng(seed)
+    extra = np.random.default_rng(seed + 100)  # draws added later, kept apart
     rows = []
     for player in range(120):
         skill = rng.normal(75, 6)
@@ -41,17 +42,20 @@ def synthetic_frame(effect: float, seed: int = 1) -> pd.DataFrame:
             result = rng.choice(["win", "loss", "draw"], p=[0.47, 0.47, 0.06])
             in_session = session_rank > 1
             streak = streak + 1 if in_session and previous == "loss" else 0
+            gap = float(rng.integers(1, 1500)) if in_session else float(extra.integers(1800, 90000))
             rows.append({
-                "username": f"p{player}", "player_band": 1200, "player_rating": 1300,
+                "username": f"p{player}", "player_cadence": "blitz", "player_band": 1200,
+                "player_rating": 1300,
                 "game_id": f"{player}-{index}", "start": index, "time_class": "blitz",
                 "time_control": "180", "colour": "white" if index % 2 else "black",
                 "rating": 1300, "opponent_rating": 1300 + rng.integers(-50, 50),
                 "result": result, "result_code": result, "score": {"win": 1, "draw": .5, "loss": 0}[result],
-                "expected": 0.5, "think_seconds": 3.0, "gap_seconds": float(rng.integers(1, 1500)) if in_session else np.nan,
+                "expected": 0.5, "think_seconds": 3.0 + extra.normal(0, 0.3), "gap_seconds": gap if index else np.nan,
                 "session": index // 10, "session_rank": session_rank,
                 "previous_result": previous if in_session else None, "previous_result_code": None,
                 "loss_streak": streak, "continued": session_rank < 10, "next_gap_seconds": 5.0,
-                "in_run": True, "accuracy": accuracy, "acpl": 50.0, "blunders": 1, "moves_scored": 30,
+                "last_result": previous, "last_same_pool": True if previous else None,
+                "accuracy": accuracy, "acpl": 50.0, "blunders": 1, "moves_scored": 30,
                 "previous_accuracy": np.nan,
             })
             previous = result
@@ -69,6 +73,6 @@ def test_main_effect_finds_an_injected_drop_and_none_when_absent():
 
 def test_every_model_runs_on_a_synthetic_frame():
     frame = synthetic_frame(1.0)
-    for model in (analysis.by_gap, analysis.gap_contrast, analysis.by_streak, analysis.by_group, analysis.by_cadence,
+    for model in (analysis.by_gap, analysis.gap_contrast, analysis.persistence, analysis.by_streak, analysis.by_group, analysis.by_cadence,
                   analysis.behaviour):
         assert model(frame)
