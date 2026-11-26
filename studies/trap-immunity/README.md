@@ -36,7 +36,8 @@ so each classification can be checked.
 Two consequences of that definition:
 
 - **A fall is any losing reply, not only the textbook blunder.** In the Stafford
-  bait, 6.Bg5 is the move the videos show, but 6.Qh5 or 6.f4 lose just as surely.
+  bait, 6.Bg5 is the move the videos show (+5.5 for Black), but 6.Qh5 (+9.1) or
+  6.Qg4 (+10.5) lose even more, and 19 other replies cross the two-pawn line.
   The study reports both the fall rate (any reply worth two pawns to the setter)
   and the key fall rate (the textbook move alone). Learning one move and learning
   to play the position are not the same thing.
