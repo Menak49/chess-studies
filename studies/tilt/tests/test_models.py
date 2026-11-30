@@ -76,3 +76,16 @@ def test_every_model_runs_on_a_synthetic_frame():
     for model in (analysis.by_gap, analysis.gap_contrast, analysis.persistence, analysis.by_opponent, analysis.by_streak, analysis.by_group, analysis.by_cadence,
                   analysis.behaviour):
         assert model(frame)
+
+
+def test_rating_drift_is_measured_against_each_six_month_period():
+    from datetime import datetime, timezone
+
+    from tilt.dataset import drift_period
+
+    def at(year, month):
+        return datetime(year, month, 15, tzinfo=timezone.utc).timestamp()
+
+    starts = pd.Series([at(2026, 10), at(2026, 5), at(2026, 4), at(2025, 11), at(2025, 10), at(2024, 11), None])
+    assert drift_period(starts).tolist()[:6] == [0, 0, 1, 1, 2, 3]
+    assert np.isnan(drift_period(starts).iloc[6])

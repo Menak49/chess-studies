@@ -67,9 +67,34 @@ def personal_effects(row: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def personal_profile(effects: pd.DataFrame) -> pd.DataFrame:
+    """The player's own loss effects placed in the sample's spread of players.
+
+    Needs the sample's `profiles_spread.csv`, written by `report`.
+    """
+    from tilt.profiles import PROFILE_OUTCOMES, place
+
+    path = config.TABLES / "profiles_spread.csv"
+    if effects.empty or not path.exists():
+        return pd.DataFrame()
+    spread = pd.read_csv(path).set_index("outcome")
+    rows = []
+    for outcome in PROFILE_OUTCOMES:
+        own = effects[(effects["model"] == "main") & (effects["outcome"] == outcome)
+                      & (effects["term"] == "loss")]
+        if own.empty or outcome not in spread.index:
+            continue
+        placed = place(float(own["estimate"].iloc[0]), float(own["std_error"].iloc[0]),
+                       spread.loc[outcome])
+        rows.append({"outcome": outcome, "games": int(own["games"].iloc[0]),
+                     **{name: round(value, 4) for name, value in placed.items()}})
+    return pd.DataFrame(rows)
+
+
 def personal_dir() -> Path:
     return config.DATA / "processed" / "personal"
 
 
 def open_personal():
-    return open_timelines(config.DATA / "raw" / "personal.jsonl")
+    """Named players read over the current window; a new window starts a new file."""
+    return open_timelines(config.DATA / "raw" / f"personal_from_{config.WINDOW[0]}.jsonl")

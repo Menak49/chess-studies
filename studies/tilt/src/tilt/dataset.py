@@ -10,6 +10,7 @@ game's accuracy is joined too when the engine scored it.
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
 from typing import Iterable
 
@@ -56,11 +57,27 @@ def read_evaluations(path: Path) -> dict[tuple[str, str], dict[str, float]]:
     return scores
 
 
+def _shared(value):
+    """One copy of each short string: millions of rows repeat a handful of them."""
+    return sys.intern(value) if isinstance(value, str) else value
+
+
 def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], dict]) -> pd.DataFrame:
+    """One row per counted game. `timelines` is read once, so it may be a stream.
+
+    Rows are kept as tuples rather than dicts, their repeated strings shared,
+    and turned into a frame every `CHUNK_PLAYERS` players: two years of a
+    thousand players are several million rows, too many to hold as tuples.
+    """
     window_start, window_end = window_bounds()
-    rows: list[dict] = []
-    for player in timelines:
-        username = player["username"]
+    rows: list[tuple] = []
+    chunks: list[pd.DataFrame] = []
+    for number, player in enumerate(timelines, start=1):
+        if number % CHUNK_PLAYERS == 0 and rows:
+            chunks.append(pd.DataFrame.from_records(rows, columns=COLUMNS))
+            rows = []
+        username = _shared(player["username"])
+        cadence = _shared(player["main_time_class"])
         games = [TimelineGame.from_dict(game) for game in player["games"]]
         linked = link(games, window_start, window_end)
         for index, item in enumerate(linked):
@@ -77,60 +94,90 @@ def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], di
             )
             if previous.get("moves_scored", 0) < config.MIN_MOVES_SCORED:
                 previous = {}
-            rows.append({
-                "username": username,
-                "player_cadence": player["main_time_class"],
-                "player_band": player["band"],
-                "player_rating": player["rating"],
-                "game_id": game.game_id,
-                "start": game.start,
-                "time_class": game.time_class,
-                "time_control": game.time_control,
-                "colour": game.colour,
-                "rating": item.pre_rating,
-                "opponent_rating": item.opponent_pre_rating,
-                "rating_after": game.rating,
-                "result": game.result,
-                "result_code": game.result_code,
-                "score": RESULT_SCORE[game.result],
-                "expected": (
+            rows.append((
+                username,
+                cadence,
+                player["band"],
+                player["rating"],
+                game.game_id,
+                game.start,
+                _shared(game.time_class),
+                _shared(game.time_control),
+                _shared(game.colour),
+                item.pre_rating,
+                item.opponent_pre_rating,
+                game.rating,
+                _shared(game.result),
+                _shared(game.result_code),
+                RESULT_SCORE[game.result],
+                (
                     expected_score(item.pre_rating, item.opponent_pre_rating)
                     if item.pre_rating is not None else np.nan
                 ),
-                "think_seconds": game.think_seconds,
-                "gap_seconds": item.gap_seconds,
-                "session": item.session,
-                "session_rank": item.session_rank,
-                "previous_result": item.previous_result,
-                "previous_result_code": item.previous_result_code,
-                "loss_streak": item.loss_streak,
-                "continued": item.continued,
-                "next_gap_seconds": follower.gap_seconds if item.continued else np.nan,
-                "last_result": item.last_result,
-                "last_same_pool": item.last_same_pool,
+                game.think_seconds,
+                item.gap_seconds,
+                item.session,
+                item.session_rank,
+                _shared(item.previous_result),
+                _shared(item.previous_result_code),
+                item.loss_streak,
+                item.continued,
+                follower.gap_seconds if item.continued else np.nan,
+                _shared(item.last_result),
+                item.last_same_pool,
                 # The same opponent as the game just before: a rematch.
-                "rematch": index > 0 and linked[index - 1].game.opponent == game.opponent,
-                "accuracy": scores.get("accuracy", np.nan),
-                "acpl": scores.get("acpl", np.nan),
-                "blunders": scores.get("blunders", np.nan),
-                "moves_scored": scores.get("moves_scored", np.nan),
-                "previous_accuracy": previous.get("accuracy", np.nan),
-            })
-    frame = pd.DataFrame(rows)
+                index > 0 and linked[index - 1].game.opponent == game.opponent,
+                scores.get("accuracy", np.nan),
+                scores.get("acpl", np.nan),
+                scores.get("blunders", np.nan),
+                scores.get("moves_scored", np.nan),
+                previous.get("accuracy", np.nan),
+            ))
+    if rows:
+        chunks.append(pd.DataFrame.from_records(rows, columns=COLUMNS))
+    del rows
+    if not chunks:
+        return pd.DataFrame()
+    frame = pd.concat(chunks, ignore_index=True)
+    del chunks
     if frame.empty:
-        return frame
+        return pd.DataFrame()
     return add_derived(frame)
 
 
+#: Players whose rows are turned into a frame at once by `build_frame`.
+CHUNK_PLAYERS = 50
+
+#: The columns of `build_frame`, in the order of its rows.
+COLUMNS = [
+    "username", "player_cadence", "player_band", "player_rating", "game_id", "start",
+    "time_class", "time_control", "colour", "rating", "opponent_rating", "rating_after",
+    "result", "result_code", "score", "expected", "think_seconds", "gap_seconds", "session",
+    "session_rank", "previous_result", "previous_result_code", "loss_streak", "continued",
+    "next_gap_seconds", "last_result", "last_same_pool", "rematch", "accuracy", "acpl",
+    "blunders", "moves_scored", "previous_accuracy",
+]
+
+
+def drift_period(start: pd.Series) -> pd.Series:
+    """Each game's period for the rating drift: 0 for the window's last
+    `config.DRIFT_PERIOD_MONTHS` months, 1 for those before, and so on."""
+    last = config.WINDOW[-1]
+    moment = pd.to_datetime(start, unit="s", utc=True)
+    months_back = (last.year - moment.dt.year) * 12 + (last.month - moment.dt.month)
+    return (months_back.clip(lower=0) // config.DRIFT_PERIOD_MONTHS).astype("float32")
+
+
 def add_derived(frame: pd.DataFrame) -> pd.DataFrame:
-    frame = frame.copy()
+    """The derived columns, added in place: the frame is too large to copy."""
     frame["fe_group"] = frame["username"] + "|" + frame["time_control"]
     frame["surplus"] = frame["score"] - frame["expected"]
     frame["blunder_rate"] = 100.0 * frame["blunders"] / frame["moves_scored"]
     frame["log_think"] = np.log(frame["think_seconds"].where(frame["think_seconds"] > 0))
     frame["rating_gap"] = (frame["opponent_rating"] - frame["rating"]) / 100.0
-    pool = [frame["username"], frame["time_class"]]
-    frame["rating_drift"] = (frame["rating"] - frame.groupby(pool)["rating"].transform("mean")) / 100.0
+    pool = [frame["username"], frame["time_class"], drift_period(frame["start"])]
+    pool_mean = frame.groupby(pool, dropna=False)["rating"].transform("mean")
+    frame["rating_drift"] = (frame["rating"] - pool_mean) / 100.0
     frame["white"] = (frame["colour"] == "white").astype(float)
     frame["gap_bin"] = frame["gap_seconds"].map(gap_bin)
     frame["break_bin"] = frame["gap_seconds"].map(

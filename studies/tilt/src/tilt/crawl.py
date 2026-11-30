@@ -2,9 +2,10 @@
 
 The walk starts from club rosters and then follows the opponent graph, as
 elo-drift does, but what it keeps is different: a visited player is either
-kept whole (every live game of `config.WINDOW`) or not at all. A player is kept
-when they have enough counted games and the stratum of their main cadence and
-rating still wants players.
+kept whole (every live game of `config.SAMPLING_WINDOW`) or not at all. A
+player is kept when they have enough counted games and the stratum of their
+main cadence and rating still wants players. Their earlier months are read
+afterwards, by `read_history`.
 
 Opponents met in a game join the frontier of the stratum of that game's
 cadence and their rating in it, and the walk always draws from the stratum
@@ -18,13 +19,16 @@ is a selection, and the report says so.
 
 from __future__ import annotations
 
+import json
 import logging
 import random
+import re
 import statistics
 from collections import Counter, defaultdict, deque
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Iterator, Protocol
 
 from chesslab.chesscom import ChessComClient, fetch_monthly_archive
 from chesslab.http import ApiError
@@ -63,7 +67,7 @@ class CrawlStats:
     players_visited: int = 0
     players_kept: int = 0
     too_few_games: int = 0
-    outside_window: int = 0
+    outside_bands: int = 0
     stratum_full: int = 0
     failures: int = 0
 
@@ -89,7 +93,7 @@ def stratum_label(stratum: Stratum) -> str:
 
 
 class PlayerSampler:
-    """Fills each (cadence, band) stratum with players read in full over the window."""
+    """Fills each (cadence, band) stratum with players read in full over the sampling months."""
 
     def __init__(
         self,
@@ -164,11 +168,11 @@ class PlayerSampler:
         return self.stats
 
     def visit(self, username: str) -> bool:
-        """Read a player's window; keep them if they qualify. Returns whether kept."""
+        """Read a player's sampling months; keep them if they qualify. Returns whether kept."""
         self._log.add(username)
         self.stats.players_visited += 1
         raw_games: list[dict[str, Any]] = []
-        for month in config.WINDOW:
+        for month in config.SAMPLING_WINDOW:
             raw_games += self._source.games(username, month)
             self.stats.archives_read += 1
 
@@ -182,7 +186,7 @@ class PlayerSampler:
         rating = player_rating(timeline, cadence)
         band = config.band_of(rating) if rating is not None else None
         if band is None:
-            self.stats.outside_window += 1
+            self.stats.outside_bands += 1
             return False
         if self._kept[(cadence, band)] >= self._per_stratum:
             self.stats.stratum_full += 1
@@ -247,3 +251,106 @@ class PlayerSampler:
                 continue
             self._queued.add(game.opponent)
             frontier.append(game.opponent)
+
+
+def open_history(path: Path | None = None) -> KeyedJsonl:
+    """One batch of the history; `config.history_path()` is the first one."""
+    return KeyedJsonl(path or config.history_path(), lambda row: row["username"])
+
+
+def read_history(
+    source: ArchiveSource,
+    usernames: list[str],
+    history: KeyedJsonl,
+    months: tuple[YearMonth, ...] = config.HISTORY_BATCHES[0],
+    *,
+    max_consecutive_failures: int = 10,
+) -> dict[str, int]:
+    """Read `months` for each sampled player not stored yet, one line per player.
+
+    A player is stored only once every month is read, so an interrupted run
+    reads that player again and nothing else. Their sampling months, cadence and
+    stratum are untouched: the history only adds games.
+    """
+    counts = {"players": 0, "archives_read": 0, "games": 0, "failures": 0}
+    failures = 0
+    pending = [username for username in usernames if username not in history]
+    logger.info("%d players to read, %d stored already", len(pending), len(usernames) - len(pending))
+    for index, username in enumerate(pending, start=1):
+        raw_games: list[dict[str, Any]] = []
+        try:
+            for month in months:
+                raw_games += source.games(username, month)
+                counts["archives_read"] += 1
+        except ApiError as exc:
+            failures += 1
+            counts["failures"] += 1
+            logger.warning("skipping %s for now: %s", username, exc)
+            if failures >= max_consecutive_failures:
+                logger.error("the API looks unavailable, stopping")
+                break
+            continue
+        failures = 0
+        timeline = build_timeline(raw_games, username)
+        history.add({
+            "username": username,
+            "months": [str(month) for month in months],
+            "games": [game.to_dict() for game in timeline],
+        })
+        counts["players"] += 1
+        counts["games"] += len(timeline)
+        if index % 50 == 0:
+            logger.info("%d/%d players, %d requests, %d games", index, len(pending),
+                        counts["archives_read"], counts["games"])
+    return counts
+
+
+_USERNAME = re.compile(r'^\{"username": "([^"]+)"')
+
+
+def _line_offsets(path: Path) -> dict[str, int]:
+    """Where each player's line starts, read from its first key only."""
+    offsets: dict[str, int] = {}
+    if not path.exists():
+        return offsets
+    with path.open("rb") as handle:
+        position = 0
+        for line in handle:
+            match = _USERNAME.match(line.decode("utf-8", errors="ignore"))
+            if match and line.rstrip().endswith(b"}"):
+                offsets.setdefault(match.group(1), position)
+            position += len(line)
+    return offsets
+
+
+def iter_sample(
+    timelines_path: Path | None = None, history_paths: list[Path] | None = None
+) -> Iterator[dict[str, Any]]:
+    """Each sampled player with their history joined, one player in memory at a time.
+
+    The sampling months come from `timelines.jsonl`, the months before from each
+    history batch the player is in. Games are merged by id and put in order;
+    `history` is the number of batches joined.
+    """
+    if history_paths is None:
+        history_paths = config.history_paths()
+    batches = [(path, _line_offsets(path)) for path in history_paths]
+    with ExitStack() as stack:
+        handles = [(stack.enter_context(path.open("rb")), offsets)
+                   for path, offsets in batches if offsets]
+        for row in open_timelines(timelines_path).read_all():
+            games = {game["game_id"]: game for game in row["games"]}
+            joined = 0
+            for handle, offsets in handles:
+                offset = offsets.get(row["username"])
+                if offset is None:
+                    continue
+                handle.seek(offset)
+                for game in json.loads(handle.readline())["games"]:
+                    games.setdefault(game["game_id"], game)
+                joined += 1
+            if joined:
+                row["games"] = sorted(games.values(),
+                                      key=lambda game: (game["start"] or game["end"], game["end"]))
+            row["history"] = joined
+            yield row

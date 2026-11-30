@@ -94,7 +94,9 @@ def within_fit(
     within-group information and drop out of the fit by construction.
     """
     columns = [outcome, *regressors]
-    data = frame.dropna(subset=columns).copy()
+    # Only the columns the fit reads: the frame can hold millions of rows.
+    needed = list(dict.fromkeys([*columns, group, cluster, *([weight] if weight else [])]))
+    data = frame[needed].dropna(subset=columns)
     sizes = data.groupby(group, observed=True)[outcome].transform("size")
     data = data[sizes > 1]
     centred = demean(data, columns, group)

@@ -21,10 +21,42 @@ FIGURES = REPORTS / "figures"
 
 # --- The window -------------------------------------------------------------
 
-#: Two consecutive, complete months read in full for every sampled player. Two
-#: rather than one so that a player has enough sessions, consecutive so that no
-#: session is cut by a missing month (except at the window's two edges).
-WINDOW: tuple[YearMonth, ...] = (YearMonth(2026, 9), YearMonth(2026, 10))
+#: The months a player is sampled on: their cadence, rating and volume there
+#: decide whether they enter and in which stratum. Two rather than one so that
+#: a player has enough sessions to qualify.
+SAMPLING_WINDOW: tuple[YearMonth, ...] = (YearMonth(2026, 9), YearMonth(2026, 10))
+
+
+def month_range(first: YearMonth, last: YearMonth) -> tuple[YearMonth, ...]:
+    """Every month from `first` to `last`, both included."""
+    months = []
+    year, month = first.year, first.month
+    while (year, month) <= (last.year, last.month):
+        months.append(YearMonth(year, month))
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return tuple(months)
+
+
+#: The months read in full for every sampled player and analysed: the sampling
+#: months and the twenty-two before them, which the per-player estimates need.
+#: Consecutive, so that no session is cut by a missing month (except at the
+#: window's two edges).
+WINDOW: tuple[YearMonth, ...] = month_range(YearMonth(2024, 11), YearMonth(2026, 10))
+
+#: The months read after sampling, by the `history` command, in batches, newest
+#: first: each batch is its own file, so that a batch read already is never read
+#: again when the window grows further back.
+HISTORY_BATCHES: tuple[tuple[YearMonth, ...], ...] = (
+    month_range(YearMonth(2026, 5), YearMonth(2026, 8)),
+    month_range(YearMonth(2025, 11), YearMonth(2026, 4)),
+    month_range(YearMonth(2024, 11), YearMonth(2025, 10)),
+)
+HISTORY_MONTHS: tuple[YearMonth, ...] = tuple(month for batch in HISTORY_BATCHES for month in batch)
+
+#: The rating a game is played at is compared with the player's mean in that
+#: pool over periods of this many months, counted back from the window's end: a
+#: slow trend, improving or sliding, that one mean over the window would miss.
+DRIFT_PERIOD_MONTHS = 6
 
 
 # --- The games --------------------------------------------------------------
@@ -34,8 +66,8 @@ WINDOW: tuple[YearMonth, ...] = (YearMonth(2026, 9), YearMonth(2026, 10))
 #: just lost when the next one starts. Daily games are not sessions and stay out.
 LIVE_TIME_CLASSES: tuple[str, ...] = ("bullet", "blitz", "rapid")
 
-#: The outcome is the result: every rated standard game counts, at the three
-#: cadences, and is compared with the expectation of both ratings before it.
+# The outcome is the result: every rated standard game counts, at the three
+# cadences, and is compared with the expectation of both ratings before it.
 
 #: An engine check covers part of the games: rated standard chess at a cadence
 #: where move quality means something at depth 12, long enough to be scored.
@@ -171,3 +203,19 @@ def crawl_stats_path() -> Path:
 
 def evaluations_path() -> Path:
     return DATA / "processed" / "evaluations.csv"
+
+
+def player_profiles_path() -> Path:
+    """Each sampled player's own loss effect. Not tracked: it names players."""
+    return DATA / "processed" / "player_profiles.csv"
+
+
+def history_path(batch: tuple[YearMonth, ...] = HISTORY_BATCHES[0]) -> Path:
+    """The sampled players' games of one batch of `HISTORY_MONTHS`, one line per
+    player, kept apart from the sampling months so that the sample itself never
+    changes."""
+    return DATA / "raw" / f"history_from_{batch[0]}.jsonl"
+
+
+def history_paths() -> list[Path]:
+    return [history_path(batch) for batch in HISTORY_BATCHES]

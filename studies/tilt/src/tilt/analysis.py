@@ -12,8 +12,8 @@ these controls:
   drops and the next opponent is a little weaker, which would flatter the
   next game;
 * the player's rating before the game relative to their own mean in that pool
-  over the window, a slow trend (improving or sliding) that the fixed effect
-  would otherwise miss;
+  over six months (`config.DRIFT_PERIOD_MONTHS`), a slow trend (improving or
+  sliding) that the fixed effect would otherwise miss;
 * the colour.
 
 Comparing a game after a loss with a game after a win, rather than with the
@@ -308,10 +308,11 @@ def persistence(frame: pd.DataFrame) -> list[EffectRow]:
     A loss lowers the rating. If the rating after a loss understated the
     player, the expectation of the next game would be too low and the result
     would beat it, inside a session or a day later alike. Tilt, if any, should
-    fade with time. So the effect after a long break measures the rating
-    artefact, and the difference with the effect inside a session is the part
-    that is tilt. Only games whose last game was in the same rating pool enter,
-    since only then did that game move the rating the expectation uses.
+    fade with time. So the effect after a long break measures what lasts (the
+    rating artefact, or a bad stretch longer than a day), and the difference
+    with the effect inside a session is the part that fades. Only games whose
+    last game was in the same rating pool enter, since only then did that game
+    move the rating the expectation uses.
     """
     labels = ["in session", *[label for _, label in config.BREAK_BINS]]
     rows: list[EffectRow] = []
@@ -382,12 +383,13 @@ def describe(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def sample_summary(frame: pd.DataFrame, timelines: list[dict]) -> dict[str, object]:
-    games = sum(len(player["games"]) for player in timelines)
+def sample_summary(frame: pd.DataFrame, players: list[dict]) -> dict[str, object]:
+    """`players`: one entry per sampled player, with `live_games` and `main_time_class`."""
+    games = sum(player["live_games"] for player in players)
     in_session = frame[frame["in_session"]]
     gaps = in_session["gap_seconds"].dropna()
     return {
-        "players": len(timelines),
+        "players": len(players),
         "live_games": games,
         "counted_games": len(frame),
         "counted_games_by_cadence": {
@@ -406,6 +408,6 @@ def sample_summary(frame: pd.DataFrame, timelines: list[dict]) -> dict[str, obje
         "gap_bin_shares": in_session["gap_bin"].value_counts(normalize=True).round(3).to_dict(),
         "players_by_cadence": {
             name: int(count) for name, count in
-            pd.Series([player["main_time_class"] for player in timelines]).value_counts().items()
+            pd.Series([player["main_time_class"] for player in players]).value_counts().items()
         },
     }
