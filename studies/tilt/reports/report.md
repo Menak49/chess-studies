@@ -1,171 +1,197 @@
-# Tilt: is the game after a loss worse? chess.com, September-October 2026
+# Tilt: is the game after a loss worse? chess.com, November 2024-October 2026
 
-## The question
+## In short
 
-After a loss, does the next game go worse? And does it matter whether the
-player starts it 30 seconds later or 10 minutes later?
+- After a loss, the next game goes about **9 rating points** worse than after
+  a win, for the same player at the same point of a session. After three
+  losses in a row, about 16.
+- It is the same at bullet, blitz and rapid, and at every level.
+- Waiting 30 seconds or 10 minutes before the next game changes nothing. A
+  break of a few hours removes most of it.
+- After a loss, players stop more often; those who go on start sooner and
+  play faster. The ones who speed up are not the ones who lose more.
+- Players differ, and the difference is stable: the most affected third lose
+  about 20 points after a loss, the least affected third nothing. 353 players
+  out of 944 tilt with a probability above 90%; 6 are unaffected with that
+  confidence; most cannot be read on their own.
 
-Every online player believes in tilt, and the naive comparison seems easy:
-take games played right after a loss and see whether they are worse. It
-mixes three things. Players who start another game right after a loss are not
-a random sample of players or of moments. A loss is often a symptom of a bad
-day rather than its cause. And late games in a long session may be worse for
-everybody, whatever the last result. The [README](../README.md) gives the
-design that separates these. In short, each player is compared with
-themselves, and a game after a loss is compared with a game after a win at
-the same rank in the session.
+The [README](../README.md) gives the design. In short, each player is compared
+with themselves, and a game after a loss is compared with a game after a win
+at the same rank in the session, so that the choice to keep playing, fatigue
+and the player's level do not drive the comparison.
 
-## The sample
+## The data
 
-324 chess.com players, 36 in each 200-point band from 400 to 2199, with every
-live game they finished in September and October 2026: 153,360 games in all.
-Of these, 128,700 are scorable (rated standard chess at blitz or rapid, at
-least 20 plies). Stockfish 19 re-analysed 18,654 of them at depth 12, a run of
-up to 60 consecutive games per player.
+972 chess.com players, 324 per cadence (bullet, blitz, rapid), 36 in each
+200-point band from 400 to 2199, with every live game they finished from
+November 2024 to October 2026: 5,175,022 games.
 
-Sessions are short and dense. 71% of the games follow another one by less
-than 30 minutes, across 38,767 sessions. The median wait between two games
-of a session is 14 seconds, and 40% of the games start less than 10 seconds
-after the previous one ended.
+The outcome is the **result**: the score (1, ½, 0) minus the Elo expectation of
+both ratings before the game. It covers every rated standard game: 5,122,453
+games, 2,366,667 at bullet, 1,730,320 at blitz and 1,025,466 at rapid. A
+difference of 0.01 in score is about 7 rating points.
 
-| Wait before the game | <10 s | 10-30 s | 30 s-2 min | 2-10 min | 10-30 min |
-|---|---|---|---|---|---|
-| Share of games in a session | 40% | 23% | 15% | 13% | 9% |
+80% of the games follow another one by less than 30 minutes, and the median
+wait between two games of a session is 9 seconds (7 at bullet, 10 at blitz,
+18 at rapid).
 
-Most of the players play rapid more than blitz (241 against 83), so the
-rapid games carry most of the weight.
+## The game after a loss
 
-To read accuracy differences, a unit helps. Across players in this sample,
-one point of accuracy separates about 350 rating points at rapid and 390 at
-blitz. This is a slope across players, so it gives an order of magnitude,
-not a conversion.
-
-## A loss does not make the next game worse
-
-| After a loss, against after a win | Estimate | 95% interval | Games |
+| After a loss, against after a win | Score minus expectation | 95% interval | Rating points |
 |---|---|---|---|
-| Accuracy (points) | +0.03 | -0.21 to +0.28 | 11,596 |
-| Blunders per 100 moves | +0.06 | -0.16 to +0.28 | 11,596 |
-| Accuracy, losses and wins played equally well | -0.05 | -0.31 to +0.20 | 10,488 |
-| Score minus Elo expectation | +0.005 | -0.004 to +0.014 | 91,449 |
+| Every game in a session | -0.013 | -0.016 to -0.011 | about 9 |
+| Against a new opponent only | -0.013 | -0.015 to -0.010 | about 9 |
+| After 1 loss in a row | -0.010 | -0.012 to -0.007 | about 7 |
+| After 2 losses in a row | -0.017 | -0.021 to -0.013 | about 12 |
+| After 3 or more | -0.023 | -0.029 to -0.017 | about 16 |
 
-**The game after a loss is played as well as the game after a win.** The
-interval is narrow: it rules out a drop of more than about 0.2 points of
-accuracy, which is less than 100 rating points on the scale above. The raw
-means already say so: 85.7 after a loss, 85.9 after a win.
+4,071,505 games played right after another one. Every estimate is far from
+zero (p < 0.001).
 
-**Form does not explain this away.** Holding the previous game's own accuracy
-fixed, the comparison is between losses and wins that were played equally
-well. The estimate barely moves (-0.05). The previous game's accuracy hardly
-predicts the next one's within a player (-0.02 per point, p = 0.08), so the
-"bad day" that could fake tilt does not show up from one game to the next
-either.
+These points come **on top of the rating the loss cost**: the expectation
+already uses the rating as it stands after the loss. They are not the
+**rematch** (rematches go a little worse, -0.018, but against a new opponent
+the effect is the same), and not a **rating artefact**: if the lowered rating
+understated the player, the next game would beat its expectation, not fall
+short of it.
 
-**The result against expectation shows nothing either.** It is biased upwards
-after a loss, as the README explains, so a small positive estimate is what
-no effect would look like.
-
-**The breakdowns agree.** The effect is close to zero in each rating group
-(400-999: +0.08, 1000-1599: +0.06, 1600-2199: -0.02) and at both cadences
-(blitz +0.13, rapid -0.01). None of these is significant.
-
-![Accuracy](figures/accuracy.png)
-
-**Losing streaks are the one place where a drop might hide.** After three
-losses in a row or more, accuracy is 0.36 points lower than after a win
-(-0.93 to +0.21) and the blunder rate 0.38 per 100 moves higher (-0.13 to
-+0.89). Neither is significant, and these games are fewer, but both point the
-same way.
-
-| Losses in a row | 1 | 2 | 3+ |
+| By cadence | Bullet | Blitz | Rapid |
 |---|---|---|---|
-| Accuracy | +0.13 | -0.09 | -0.36 |
-| Blunders per 100 moves | -0.06 | +0.27 | +0.38 |
+| Score minus expectation | -0.013 | -0.010 | -0.017 |
 
-## The wait: quick relaunches against a break
+| By rating | 400-999 | 1000-1599 | 1600-2199 |
+|---|---|---|---|
+| Score minus expectation | -0.017 | -0.012 | -0.011 |
 
-The study asked whether the wait matters, 30 seconds against 10 minutes. Five
-wait bins each have wide intervals, but they line up: the effect of a loss on
-accuracy is slightly negative when the next game starts within 30 seconds,
-and positive when the player waits longer.
+The intervals overlap: tilt is not stronger at bullet than at rapid.
 
-| Wait after a loss | Accuracy against after a win | 95% interval |
+![After a loss compared with after a win, in Elo points](figures/result.png)
+
+## Waiting does not help; a break mostly does
+
+Inside a session, the effect is the same whether the next game starts within
+30 seconds (-0.015) or later (-0.012); the difference is +0.002 (-0.003 to
++0.007). By finer bins, from under 10 seconds to 10-30 minutes, none stands
+out.
+
+| The last game was a loss, against a win | Score minus expectation | 95% interval |
 |---|---|---|
-| Under 30 s | -0.21 | -0.53 to +0.10 |
-| 30 s or more | +0.39 | +0.01 to +0.78 |
-| Difference | +0.61 | +0.11 to +1.10 |
+| Inside a session | -0.013 | -0.016 to -0.011 |
+| After a 30 min to 2 h break | -0.006 | -0.014 to +0.001 |
+| After a 2 to 12 h break | +0.002 | -0.005 to +0.009 |
+| After a break of 12 h or more | -0.008 | -0.017 to +0.001 |
 
-The difference is significant (p = 0.016), and blunders move the other way
-(+0.23 after a quick relaunch, -0.17 after a break, difference p = 0.07). The
-comparison is the right one: a loss followed by a break is compared with a
-win followed by a break, so the wait itself is controlled.
+Half of the effect may remain after a short break, and none after two to
+twelve hours. After twelve hours or more, the estimate is not significant but
+not clearly zero, and its difference with the effect inside a session is not
+significant either (-0.005, -0.015 to +0.005). Whatever remains the next day
+cannot be the rating artefact, which would push the other way; it may be a bad
+stretch that lasts longer than a day.
 
-Three reasons to read it with care:
-
-- **The split was added after the five bins were seen.** 30 seconds is the
-  figure of the question, but the test was not planned before the data, and
-  the study runs many tests. The true p-value is higher than 0.016.
-- **Neither side is clearly different from zero on its own.** A quick
-  relaunch after a loss costs at most half a point of accuracy, and possibly
-  nothing.
-- **The wait is chosen, not assigned.** A player who takes a break after a
-  loss and comes back may be the one who was not upset. Those who would have
-  played badly may stop the session instead, and a loss does make players
-  stop more often (below). This is a difference between situations, not
-  evidence that waiting helps.
-
-## What a loss does change: the pace
-
-A loss leaves accuracy alone, but it changes how the player plays on. All
-three measures below are strongly significant (p < 0.001).
+## Players stop more often, and speed up
 
 | After a loss, against after a win | Estimate | 95% interval |
 |---|---|---|
-| Plays another game in the session | -4.7 points | -7.0 to -2.4 |
-| Wait before the next game | 34% shorter | 27% to 40% |
-| Time spent per move in that game | 4.4% less | 3.5% to 5.2% |
+| Plays another game in the session | -5.2 points | -6.3 to -4.1 |
+| Wait before the next game | 18% shorter | 14% to 22% |
+| Time spent per move | 2.8% less | 2.6% to 3.1% |
 
-**More players stop, and those who go on go faster.** After a loss, the
-chance of playing on falls by 4.7 points. When the player does play on, the
-next game starts a third sooner. The game itself is played faster: 4.4% less
-time per move. That holds at every wait, in every rating group and at both
-cadences (3% at blitz, 5% at rapid), and it grows with the streak: 4.0% after
-one loss, 4.5% after two, 6.5% after three or more.
+The speed-up is 3.6% at blitz, 4.5% at rapid and 0.6% at bullet, where there
+is little time to save. It grows with the streak (4.1% after three losses) and
+is about 1% or less after a break.
 
-![Time per move](figures/log_think.png)
+![Time per move after a loss compared with after a win](figures/time_per_move.png)
 
-This is the visible part of tilt: a quicker hand on the "new game" button and
-on the moves. But it does not cost accuracy, and the quick relaunch is not
-specific to losses. After a draw, players also start the next game sooner
-(13% shorter wait) and move faster (3.1%). Part of the contrast may come from
-the reference: after a win, players may take their time.
+## Some players tilt, others do not
 
-## Limits
+Fitted on each player alone, the comparison gives one estimate per player: 944
+players have at least 30 games after a loss and 30 after a win, 2,287 games for
+the median player. A random-effects model splits the spread of these estimates
+into noise and a true spread between players:
 
-- **Active players only.** A player needed at least 20 scorable games in two
-  months, and players are found through their games, which favours those who
-  play a lot. These are the players who have sessions, but the results do not
-  describe the occasional player.
-- **One site, one window.** chess.com, September and October 2026, mostly
-  rapid.
-- **Accuracy is a coarse measure of one game.** It is computed at depth 12
-  after the opening, on the player's own moves. A tilted player might choose
-  worse plans without making worse moves by this measure. Blunders, the
-  cruder signal, agree with it.
-- **The engine saw one run of up to 60 games per player.** Accuracy rests on
-  11,596 games played right after another one; time per move and the
-  behaviour measures use all of them.
+| Player's own loss effect on the result | Score minus expectation | Rating points |
+|---|---|---|
+| Average player | -0.013 | about 9 |
+| True spread between players (one standard deviation) | 0.014 | about 10 |
+| The most affected third | -0.028 | about 20 |
+| The least affected third | +0.003 | none |
 
-## In one paragraph
+About four players in five lose something after a loss.
 
-On chess.com, the game played right after a loss is as accurate as the game
-played right after a win, for the same player at the same point of a session:
-the difference is under 0.2 points of accuracy at worst, and zero at best
-guess. A loss changes the pace, not the quality. Players stop more often,
-those who go on start the next game a third sooner and spend 4% less time per
-move. A quick relaunch after a loss may cost a little accuracy compared with
-a break, and three losses in a row may cost a little more. Neither is
-established, and players who take a break choose to.
+**It is a trait.** Each player is measured twice, on alternate months, so that
+both halves span the whole window on different games. The effect in one half
+predicts the other (correlation 0.13, 0.06 to 0.19), and the players of each
+third, formed on one half, keep their rank in the other:
 
-Every estimate is in [tables/](tables/), and each outcome has its figure in
-[figures/](figures/).
+| Third, by the player's tilt in the other half | Most | Middle | Least |
+|---|---|---|---|
+| After a loss, against after a win | -0.021 | -0.012 | -0.009 |
+| Rating points | about 14 | about 8 | about 6 |
+
+The gap between the first and last third is -0.012 (-0.016 to -0.007).
+
+**Who tilts can be said for some players only.** In the median player's
+estimate, 31% of the variance is the player and 69% is noise. After shrinking
+each estimate towards the mean in proportion to its noise, 353 players tilt
+with a probability above 90%, and 6 are unaffected with that confidence.
+Reading the median player on their own, with 80% of the estimate being the
+player, would take about 20,000 games.
+
+**Little predicts it.** Of cadence, rating, number of games and session
+length, only cadence and rating go with it, and weakly: rapid players tilt a
+little more than blitz players (0.006, p = 0.009), stronger players a little
+less (0.003 per 500 points, p = 0.005). Five terms were tested; these are
+hints.
+
+**Speeding up is a clearer trait, but a different one.** 69% of the median
+player's estimate of the speed-up is the player; 595 players speed up after a
+loss with a probability above 90%, 21 slow down. The most affected third speed
+up by about 5%, the least affected not at all, and the two halves correlate
+at 0.35. But a player's speed-up in one half does not predict their tilt on
+the result in the other (correlation +0.02, -0.04 to +0.09): rushing the next
+game is a habit, not how the loss costs points.
+
+![Players by their tilt in the other half](figures/profiles.png)
+
+## The engine check
+
+A first version of the study re-analysed up to 60 games per player of 322
+blitz and rapid players with Stockfish 19 at depth 12: 11,609 games played
+right after another one.
+
+| After a loss, against after a win | Estimate | 95% interval |
+|---|---|---|
+| Accuracy (points) | -0.12 | -0.36 to +0.13 |
+| Accuracy, losses and wins played equally well | -0.20 | -0.46 to +0.06 |
+| Accuracy after 3+ losses in a row | -0.63 | -1.21 to -0.05 |
+| Blunders per 100 moves after 3+ losses | +0.64 | +0.12 to +1.17 |
+
+Accuracy points the same way as the result, too weakly to be seen on a sample
+350 times smaller except after long streaks. On accuracy, a quick relaunch
+(under 30 seconds) costs 0.37 points while waiting longer costs nothing (p =
+0.013), but the result shows no such difference and the split was chosen
+after looking at the data: a lead, not a finding.
+
+## How to read it
+
+- **A loss is compared with a win, not with nothing.** The design cannot say
+  how much of the gap is a drop after a loss and how much a lift after a win.
+  The game after a draw (-0.003, -0.009 to +0.003) sits closer to the win, and
+  in raw means games after a loss land on their expectation while games after
+  a win beat it by about one point of percentage.
+- **It is mostly not a bad day.** A bad day would last through a break of a
+  few hours, and most of the effect does not.
+- **Active players only.** A player needed 20 rated games in September and
+  October 2026, and players are found through their games. They were sampled
+  on those two months; the earlier months add their games, and they played
+  less the further back.
+- **A trait averaged over the window.** A player's tilt may change over time;
+  the estimates average it, and the split in alternate months does not test
+  that change.
+- **The rating before a game is reconstructed** from the player's previous game
+  in the same pool, since chess.com gives the rating after each game.
+- **The wait is chosen.** Those who would have played worst may be the ones
+  who stop, which would make every estimate smaller than the effect on
+  everyone.
+
+Every estimate is in [tables/](tables/).
