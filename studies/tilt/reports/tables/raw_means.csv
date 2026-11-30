@@ -1,4 +1,10 @@
-previous_result,games,players,accuracy,blunder_rate,score,expected
-draw,520,236,86.17,5.68,0.537,0.508
-loss,5193,321,85.71,6.16,0.51,0.501
-win,5913,323,85.92,5.96,0.526,0.508
+time_class,previous_result,games,players,score,expected,think_seconds,accuracy
+blitz,draw,60514,694,0.508,0.501,3.7,85.99
+blitz,loss,616875,765,0.5,0.499,3.95,85.76
+blitz,win,663417,770,0.514,0.504,4.05,85.82
+bullet,draw,61352,553,0.51,0.501,1.45,
+bullet,loss,956804,658,0.499,0.499,1.63,
+bullet,win,1021038,644,0.512,0.503,1.63,
+rapid,draw,34630,666,0.513,0.503,8.46,86.18
+rapid,loss,313361,786,0.499,0.5,8.56,85.7
+rapid,win,343957,799,0.521,0.507,8.9,85.95

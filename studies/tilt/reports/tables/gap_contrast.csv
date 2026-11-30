@@ -1,13 +1,13 @@
 model,outcome,term,estimate,std_error,ci_low,ci_high,p_value,games,players
-gap contrast,accuracy,under 30 s,-0.2134,0.1592,-0.5266,0.0999,0.1812,11596,324
-gap contrast,accuracy,30 s or more,0.3928,0.1947,0.0097,0.7759,0.0445,11596,324
-gap contrast,accuracy,waiting minus quick,0.6062,0.2513,0.1117,1.1006,0.0164,11596,324
-gap contrast,blunder_rate,under 30 s,0.2279,0.1409,-0.0493,0.5051,0.1068,11596,324
-gap contrast,blunder_rate,30 s or more,-0.1685,0.1724,-0.5077,0.1707,0.3292,11596,324
-gap contrast,blunder_rate,waiting minus quick,-0.3964,0.2183,-0.826,0.0331,0.0704,11596,324
-gap contrast,surplus,under 30 s,0.0011,0.0068,-0.0123,0.0144,0.8741,91449,324
-gap contrast,surplus,30 s or more,0.0081,0.0068,-0.0054,0.0215,0.2388,91449,324
-gap contrast,surplus,waiting minus quick,0.007,0.0096,-0.0119,0.0259,0.4673,91449,324
-gap contrast,log_think,under 30 s,-0.0424,0.0061,-0.0543,-0.0304,0.0,91449,324
-gap contrast,log_think,30 s or more,-0.0441,0.0065,-0.0569,-0.0313,0.0,91449,324
-gap contrast,log_think,waiting minus quick,-0.0017,0.0089,-0.0192,0.0157,0.8437,91449,324
+gap contrast,surplus,under 30 s,-0.0146,0.0014,-0.0173,-0.0118,0.0,4071505,972
+gap contrast,surplus,30 s or more,-0.0123,0.0023,-0.0168,-0.0079,0.0,4071505,972
+gap contrast,surplus,waiting minus quick,0.0022,0.0026,-0.0029,0.0073,0.3938,4071505,972
+gap contrast,log_think,under 30 s,-0.0275,0.0016,-0.0306,-0.0244,0.0,4032891,972
+gap contrast,log_think,30 s or more,-0.0241,0.0024,-0.0288,-0.0195,0.0,4032891,972
+gap contrast,log_think,waiting minus quick,0.0034,0.0028,-0.0022,0.0089,0.2344,4032891,972
+gap contrast,accuracy,under 30 s,-0.3745,0.16,-0.6892,-0.0598,0.0198,11609,322
+gap contrast,accuracy,30 s or more,0.2573,0.1991,-0.1345,0.649,0.1973,11609,322
+gap contrast,accuracy,waiting minus quick,0.6318,0.2534,0.1332,1.1304,0.0132,11609,322
+gap contrast,blunder_rate,under 30 s,0.3636,0.1447,0.079,0.6482,0.0124,11609,322
+gap contrast,blunder_rate,30 s or more,-0.0468,0.1746,-0.3902,0.2967,0.789,11609,322
+gap contrast,blunder_rate,waiting minus quick,-0.4104,0.2191,-0.8414,0.0207,0.062,11609,322

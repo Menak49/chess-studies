@@ -1,4 +1,4 @@
 model,outcome,term,estimate,std_error,ci_low,ci_high,p_value,games,players
-same games,accuracy,loss,0.0198,0.1253,-0.2268,0.2664,0.8746,10488,324
-+ previous accuracy,accuracy,loss,-0.0545,0.1305,-0.3112,0.2022,0.6764,10488,324
-+ previous accuracy,accuracy,previous accuracy,-0.0197,0.0113,-0.0418,0.0025,0.082,10488,324
+same games,accuracy,loss,-0.134,0.1285,-0.3869,0.1188,0.2978,10425,322
++ previous accuracy,accuracy,loss,-0.2013,0.1332,-0.4634,0.0607,0.1317,10425,322
++ previous accuracy,accuracy,previous accuracy,-0.0177,0.0116,-0.0405,0.0051,0.1271,10425,322

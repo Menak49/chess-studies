@@ -1,24 +1,40 @@
 {
-  "players": 324,
-  "live_games": 153360,
-  "scorable_games": 128700,
-  "scored_games": 18654,
-  "sessions": 38767,
-  "share_in_session": 0.711,
-  "median_gap_seconds": 14.0,
+  "players": 972,
+  "live_games": 5175022,
+  "counted_games": 5122453,
+  "counted_games_by_cadence": {
+    "bullet": 2366667,
+    "blitz": 1730320,
+    "rapid": 1025466
+  },
+  "engine_scored_games": 18560,
+  "sessions": 1051392,
+  "share_in_session": 0.795,
+  "median_gap_seconds": 9.0,
+  "median_gap_seconds_by_cadence": {
+    "blitz": 10.0,
+    "bullet": 7.0,
+    "rapid": 18.0
+  },
+  "share_in_session_by_cadence": {
+    "blitz": 0.775,
+    "bullet": 0.862,
+    "rapid": 0.675
+  },
   "gap_bin_shares": {
-    "<10 s": 0.4,
-    "10-30 s": 0.227,
-    "30 s-2 min": 0.152,
-    "2-10 min": 0.131,
-    "10-30 min": 0.089
+    "<10 s": 0.518,
+    "10-30 s": 0.197,
+    "30 s-2 min": 0.117,
+    "2-10 min": 0.1,
+    "10-30 min": 0.068
   },
   "players_by_cadence": {
-    "rapid": 241,
-    "blitz": 83
+    "rapid": 324,
+    "blitz": 324,
+    "bullet": 324
   },
   "rating_points_per_accuracy_point": {
-    "blitz": 392.4,
-    "rapid": 348.4
+    "blitz": 396.3,
+    "rapid": 349.6
   }
 }

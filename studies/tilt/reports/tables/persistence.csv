@@ -1,0 +1,16 @@
+model,outcome,term,estimate,std_error,ci_low,ci_high,p_value,games,players
+persistence,surplus,in session,-0.0132,0.0013,-0.0157,-0.0108,0.0,5015140,972
+persistence,surplus,30 min-2 h,-0.0064,0.0036,-0.0135,0.0006,0.0732,5015140,972
+persistence,surplus,2-12 h,0.0022,0.0035,-0.0046,0.009,0.5198,5015140,972
+persistence,surplus,12 h+,-0.0082,0.0045,-0.0172,0.0007,0.0702,5015140,972
+persistence,surplus,in session minus 12 h+,-0.005,0.0048,-0.0145,0.0045,0.3023,5015140,972
+persistence,log_think,in session,-0.0285,0.0014,-0.0313,-0.0257,0.0,4966548,972
+persistence,log_think,30 min-2 h,-0.01,0.003,-0.0158,-0.0041,0.0008,4966548,972
+persistence,log_think,2-12 h,-0.0092,0.0028,-0.0146,-0.0037,0.001,4966548,972
+persistence,log_think,12 h+,-0.0044,0.0037,-0.0115,0.0028,0.2337,4966548,972
+persistence,log_think,in session minus 12 h+,-0.0241,0.0039,-0.0318,-0.0165,0.0,4966548,972
+persistence,accuracy,in session,-0.1289,0.1247,-0.3743,0.1164,0.3019,17993,324
+persistence,accuracy,30 min-2 h,-0.595,0.2851,-1.156,-0.0341,0.0377,17993,324
+persistence,accuracy,2-12 h,0.2481,0.2809,-0.3044,0.8007,0.3776,17993,324
+persistence,accuracy,12 h+,0.0795,0.2839,-0.479,0.638,0.7797,17993,324
+persistence,accuracy,in session minus 12 h+,-0.2084,0.309,-0.8164,0.3995,0.5005,17993,324
