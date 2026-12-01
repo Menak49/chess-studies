@@ -15,6 +15,7 @@ one fixed engine instead of trusting the sites' own figures.
 |---|---|---|
 | [elo-drift](studies/elo-drift/README.md) | What playing strength does a rating buy, year by year from 2014 to 2026, on chess.com and Lichess? How do the four big online pools convert into one another in 2026? | [findings.md](studies/elo-drift/reports/findings.md) |
 | [trap-immunity](studies/trap-immunity/README.md) | When an opening trap goes viral, do players learn to avoid it, and how fast at each rating? Eleven traps, 2018 to 2025. | [report.md](studies/trap-immunity/reports/report.md) |
+| [tilt](studies/tilt/README.md) | After a loss, is the next game worse, and does it depend on how soon the player starts it, or on the cadence? 972 chess.com players, every game from November 2024 to October 2026. | [report.md](studies/tilt/reports/report.md) |
 
 ## How the repository is organised
 
@@ -81,6 +82,7 @@ Each study is run through its own command line, described in its README:
 ```bash
 python -m elo_drift.cli collect | survey | evaluate | report
 python -m trap_immunity.cli classify | lichess | lichess-entries | lichess-totals | chesscom | report
+python -m tilt.cli collect | history | report | figures | personal <username>
 ```
 
 ## Rules that hold for every study

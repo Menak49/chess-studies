@@ -2,7 +2,7 @@ from chesslab.http import ApiError
 from chesslab.settings import YearMonth
 from trap_immunity.config import Period
 from trap_immunity.lichess_grid import GridCollector, TotalsCollector, cell_key, grid, total_grid, total_key
-from trap_immunity.storage import KeyedJsonl
+from chesslab.store import KeyedJsonl
 from trap_immunity.traps import TRAPS_BY_SLUG
 
 STAFFORD = TRAPS_BY_SLUG["stafford"]

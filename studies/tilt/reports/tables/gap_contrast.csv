@@ -1,0 +1,13 @@
+model,outcome,term,estimate,std_error,ci_low,ci_high,p_value,games,players
+gap contrast,surplus,under 30 s,-0.0146,0.0014,-0.0173,-0.0118,0.0,4071505,972
+gap contrast,surplus,30 s or more,-0.0123,0.0023,-0.0168,-0.0079,0.0,4071505,972
+gap contrast,surplus,waiting minus quick,0.0022,0.0026,-0.0029,0.0073,0.3938,4071505,972
+gap contrast,log_think,under 30 s,-0.0275,0.0016,-0.0306,-0.0244,0.0,4032891,972
+gap contrast,log_think,30 s or more,-0.0241,0.0024,-0.0288,-0.0195,0.0,4032891,972
+gap contrast,log_think,waiting minus quick,0.0034,0.0028,-0.0022,0.0089,0.2344,4032891,972
+gap contrast,accuracy,under 30 s,-0.3745,0.16,-0.6892,-0.0598,0.0198,11609,322
+gap contrast,accuracy,30 s or more,0.2573,0.1991,-0.1345,0.649,0.1973,11609,322
+gap contrast,accuracy,waiting minus quick,0.6318,0.2534,0.1332,1.1304,0.0132,11609,322
+gap contrast,blunder_rate,under 30 s,0.3636,0.1447,0.079,0.6482,0.0124,11609,322
+gap contrast,blunder_rate,30 s or more,-0.0468,0.1746,-0.3902,0.2967,0.789,11609,322
+gap contrast,blunder_rate,waiting minus quick,-0.4104,0.2191,-0.8414,0.0207,0.062,11609,322
