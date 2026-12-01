@@ -24,9 +24,9 @@ from typing import Iterable, Iterator, NamedTuple
 
 from chesslab.http import ApiError
 from chesslab.lichess.explorer import ExplorerPosition, fetch_position
+from chesslab.store import KeyedJsonl
 from trap_immunity import config
 from trap_immunity.config import Period
-from trap_immunity.storage import KeyedJsonl
 from trap_immunity.traps import Trap
 
 logger = logging.getLogger(__name__)

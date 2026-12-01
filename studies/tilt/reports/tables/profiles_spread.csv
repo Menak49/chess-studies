@@ -1,0 +1,3 @@
+outcome,players,mean,mean_std_error,tau,median_std_error,q,p_value,share_negative,most_third_mean,least_third_mean,median_reliability,clearly_negative,clearly_positive,median_games,games_needed
+surplus,944,-0.0129,0.0008,0.0143,0.0213,1752.4,2.89e-51,0.816,-0.0284,0.0027,0.309,353,6,2287,20447
+log_think,944,-0.0255,0.0009,0.0229,0.0153,6176.2,0.0,0.867,-0.0505,-0.0005,0.691,595,21,2271,4054

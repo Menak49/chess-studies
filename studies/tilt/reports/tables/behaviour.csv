@@ -1,0 +1,5 @@
+model,outcome,term,estimate,std_error,ci_low,ci_high,p_value,games,players
+behaviour,plays on,loss,-0.0519,0.0055,-0.0626,-0.0411,0.0,5119428,972
+behaviour,plays on,draw,-0.0199,0.0039,-0.0276,-0.0122,0.0,5119428,972
+behaviour,log wait before next,loss,-0.2028,0.0245,-0.251,-0.1547,0.0,4071038,972
+behaviour,log wait before next,draw,-0.0909,0.0161,-0.1224,-0.0594,0.0,4071038,972
