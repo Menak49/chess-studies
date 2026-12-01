@@ -1,26 +1,3 @@
-"""The models of the study, each a within-player comparison.
-
-The unit is a game played inside a session, right after another. Its outcome
-(result against expectation, time spent per move, and accuracy and blunder
-rate where the engine scored it) is regressed on the previous game's result,
-the reference being a win, with a fixed effect per (player, time control) and
-these controls:
-
-* the rank of the game in the session, as dummies: late games are worse for
-  everybody (fatigue), and losses are not spread evenly across ranks;
-* the rating gap to the opponent, before the game: after a loss the rating
-  drops and the next opponent is a little weaker, which would flatter the
-  next game;
-* the player's rating before the game relative to their own mean in that pool
-  over six months (`config.DRIFT_PERIOD_MONTHS`), a slow trend (improving or
-  sliding) that the fixed effect would otherwise miss;
-* the colour.
-
-Comparing a game after a loss with a game after a win, rather than with the
-first game of a session, is what keeps the selection of who plays on from
-driving the result: both groups chose to play again.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -33,7 +10,6 @@ from tilt.statistics import Estimate, Fit, within_fit
 
 CONTROLS = ["rating_gap", "rating_drift", "white"]
 
-#: Outcomes, with whether they need the engine and how they are written.
 OUTCOMES: dict[str, tuple[bool, str]] = {
     "surplus": (False, "score minus Elo expectation"),
     "log_think": (False, "time per move, % (100 x log)"),
@@ -43,7 +19,6 @@ OUTCOMES: dict[str, tuple[bool, str]] = {
 
 
 def rank_columns(frame: pd.DataFrame) -> list[str]:
-    """Dummies for ranks 3 to MAX_SESSION_RANK+, rank 2 being the reference."""
     names = []
     for rank in range(3, config.MAX_SESSION_RANK + 1):
         name = f"rank_{rank}"
@@ -56,18 +31,11 @@ def rank_columns(frame: pd.DataFrame) -> list[str]:
 
 
 def session_sample(frame: pd.DataFrame, outcome: str) -> pd.DataFrame:
-    """Games played right after another one of the same session.
-
-    A player's first game of a pool in the window has no known rating before
-    it, so no controls, and is left out.
-    """
     sample = frame[frame["in_session"] & (frame["session_rank"] >= 2)].copy()
     return sample.dropna(subset=[outcome, *CONTROLS])
 
 
 def _weight(outcome: str) -> str | None:
-    # Engine-free outcomes use every game, so players are weighted equally;
-    # the engine's runs are capped per player already.
     return None if OUTCOMES[outcome][0] else "player_weight"
 
 
@@ -104,7 +72,6 @@ def _rows(model: str, outcome: str, fit: Fit, terms: dict[str, str]) -> list[Eff
 
 
 def main_effects(frame: pd.DataFrame) -> list[EffectRow]:
-    """After a loss and after a draw against after a win, for every outcome."""
     rows: list[EffectRow] = []
     for outcome in OUTCOMES:
         sample = session_sample(frame, outcome)
@@ -117,13 +84,6 @@ def main_effects(frame: pd.DataFrame) -> list[EffectRow]:
 
 
 def form_control(frame: pd.DataFrame) -> list[EffectRow]:
-    """The loss effect on accuracy, without and with the previous game's accuracy.
-
-    A loss is partly a symptom: a player having a bad day plays badly, loses,
-    and plays badly again, with no tilt at all. Holding the previous game's
-    accuracy fixed compares losses and wins played equally well, which leaves
-    the effect of the result itself. Both fits use the same games.
-    """
     sample = session_sample(frame, "accuracy").dropna(subset=["previous_accuracy"])
     if sample.empty:
         return []
@@ -136,7 +96,6 @@ def form_control(frame: pd.DataFrame) -> list[EffectRow]:
 
 
 def by_gap(frame: pd.DataFrame) -> list[EffectRow]:
-    """The loss effect inside each bin of the wait before the next game."""
     labels = [label for _, label in config.GAP_BINS]
     rows: list[EffectRow] = []
     for outcome in OUTCOMES:
@@ -157,16 +116,10 @@ def by_gap(frame: pd.DataFrame) -> list[EffectRow]:
     return rows
 
 
-#: The split that answers the question as asked: relaunching at once or not.
 FAST_GAP_SECONDS = 30
 
 
 def gap_contrast(frame: pd.DataFrame) -> list[EffectRow]:
-    """The loss effect after a quick relaunch, after a longer wait, and their difference.
-
-    The five bins of `by_gap` each carry wide intervals; a single split at 30
-    seconds tests whether waiting changes the effect at all.
-    """
     rows: list[EffectRow] = []
     for outcome in OUTCOMES:
         sample = session_sample(frame, outcome).dropna(subset=["gap_seconds"])
@@ -192,13 +145,6 @@ def gap_contrast(frame: pd.DataFrame) -> list[EffectRow]:
 
 
 def by_opponent(frame: pd.DataFrame) -> list[EffectRow]:
-    """The loss effect against the same opponent again and against a new one.
-
-    After a loss, a player often asks the winner for a rematch. An opponent who
-    just won may be stronger than their rating says (a new account, a player
-    improving fast), and would win again with no tilt at all. Against a new
-    opponent that link is gone, so the effect there is the cleaner measure.
-    """
     rows: list[EffectRow] = []
     for outcome in OUTCOMES:
         sample = session_sample(frame, outcome)
@@ -218,7 +164,6 @@ def by_opponent(frame: pd.DataFrame) -> list[EffectRow]:
 
 
 def by_streak(frame: pd.DataFrame) -> list[EffectRow]:
-    """One, two, three or more losses in a row, against after a win."""
     rows: list[EffectRow] = []
     for outcome in OUTCOMES:
         sample = session_sample(frame, outcome)
@@ -240,7 +185,6 @@ def by_streak(frame: pd.DataFrame) -> list[EffectRow]:
 
 
 def by_group(frame: pd.DataFrame) -> list[EffectRow]:
-    """The loss effect in each rating group, from one fit per outcome."""
     rows: list[EffectRow] = []
     labels = [label for _, _, label in config.REPORT_GROUPS]
     for outcome in OUTCOMES:
@@ -276,12 +220,6 @@ def by_cadence(frame: pd.DataFrame) -> list[EffectRow]:
 
 
 def behaviour(frame: pd.DataFrame) -> list[EffectRow]:
-    """What a loss does to the decision to play on, and to how soon.
-
-    `continued` is whether another game followed in the session; `log_next_gap`
-    is how long the player waited before it, for games that were followed.
-    Both include the first game of a session, so rank 1 joins the dummies.
-    """
     data = frame[frame["session_rank"] >= 1].dropna(subset=CONTROLS).copy()
     data["continued_share"] = data["continued"].map({True: 1.0, False: 0.0})
     data["log_next_gap"] = np.log1p(data["next_gap_seconds"])
@@ -303,17 +241,6 @@ def behaviour(frame: pd.DataFrame) -> list[EffectRow]:
 
 
 def persistence(frame: pd.DataFrame) -> list[EffectRow]:
-    """The effect of the last game's result inside a session and after breaks.
-
-    A loss lowers the rating. If the rating after a loss understated the
-    player, the expectation of the next game would be too low and the result
-    would beat it, inside a session or a day later alike. Tilt, if any, should
-    fade with time. So the effect after a long break measures what lasts (the
-    rating artefact, or a bad stretch longer than a day), and the difference
-    with the effect inside a session is the part that fades. Only games whose
-    last game was in the same rating pool enter, since only then did that game
-    move the rating the expectation uses.
-    """
     labels = ["in session", *[label for _, label in config.BREAK_BINS]]
     rows: list[EffectRow] = []
     for outcome in ("surplus", "log_think", "accuracy"):
@@ -347,11 +274,6 @@ def persistence(frame: pd.DataFrame) -> list[EffectRow]:
 
 
 def accuracy_scale(frame: pd.DataFrame) -> dict[str, float]:
-    """How many rating points one point of accuracy separates, between players.
-
-    Gives the within-player effects a familiar unit. It is a cross-section of
-    player means, per cadence, so it is an order of magnitude, not a conversion.
-    """
     scale = {}
     scored = frame.dropna(subset=["accuracy"])
     for cadence, cell in scored.groupby("time_class"):
@@ -366,7 +288,6 @@ def accuracy_scale(frame: pd.DataFrame) -> dict[str, float]:
 
 
 def describe(frame: pd.DataFrame) -> pd.DataFrame:
-    """Raw means by cadence and previous result, before any control."""
     sample = frame[frame["in_session"]].dropna(subset=["expected"])
     rows = []
     for (cadence, result), cell in sample.groupby(["time_class", "previous_result"]):
@@ -384,7 +305,6 @@ def describe(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def sample_summary(frame: pd.DataFrame, players: list[dict]) -> dict[str, object]:
-    """`players`: one entry per sampled player, with `live_games` and `main_time_class`."""
     games = sum(player["live_games"] for player in players)
     in_session = frame[frame["in_session"]]
     gaps = in_session["gap_seconds"].dropna()

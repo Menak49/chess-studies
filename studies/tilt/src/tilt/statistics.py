@@ -1,16 +1,3 @@
-"""Within-player regressions with standard errors clustered by player.
-
-Every model of the study compares a player with themselves: a fixed effect per
-(player, time control) absorbs everything stable about who plays and at which
-clock, so the coefficients only use the variation between one player's games.
-The fixed effects are removed by demeaning inside each group, which gives the
-same slopes as a dummy per group without building a design with hundreds of
-columns.
-
-Errors are clustered by player: one player's games are not independent of each
-other, and a day of bad form spreads over many of them.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -47,7 +34,6 @@ class Fit:
         return Estimate.build(value, std_error, self.degrees_of_freedom)
 
     def wald_p_value(self, names: list[str]) -> float:
-        """p-value of the joint hypothesis that the named coefficients are all zero."""
         index = [self.names.index(name) for name in names]
         restrictions = np.zeros((len(index), len(self.names)))
         restrictions[np.arange(len(index)), index] = 1.0
@@ -73,7 +59,6 @@ class Estimate:
 
 
 def demean(frame: pd.DataFrame, columns: list[str], group: str) -> pd.DataFrame:
-    """Each column minus its mean inside `group`."""
     means = frame.groupby(group, observed=True)[columns].transform("mean")
     return frame[columns] - means
 
@@ -87,22 +72,13 @@ def within_fit(
     cluster: str = "username",
     weight: str | None = None,
 ) -> Fit:
-    """Least squares of `outcome` on `regressors` with a fixed effect per `group`.
-
-    `weight`, if given, must be constant inside each group (a per-player weight
-    is); demeaning then stays exact. Groups with a single row carry no
-    within-group information and drop out of the fit by construction.
-    """
     columns = [outcome, *regressors]
-    # Only the columns the fit reads: the frame can hold millions of rows.
     needed = list(dict.fromkeys([*columns, group, cluster, *([weight] if weight else [])]))
     data = frame[needed].dropna(subset=columns)
     sizes = data.groupby(group, observed=True)[outcome].transform("size")
     data = data[sizes > 1]
     centred = demean(data, columns, group)
 
-    # A regressor that never varies inside a group (a rank never reached, say)
-    # is all zeros after demeaning; it is dropped rather than left singular.
     kept = [name for name in regressors if np.abs(centred[name].to_numpy()).max() > 1e-12]
     design = centred[kept].to_numpy(dtype=float)
     response = centred[outcome].to_numpy(dtype=float)

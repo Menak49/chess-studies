@@ -20,7 +20,7 @@ def archive_game(owner, opponent, rating, opponent_rating, index, time_class="bl
 
 class FakeSource:
     def __init__(self, players):
-        self.players = players  # username -> (rating, games, opponent rating[, cadence])
+        self.players = players
         self.calls = 0
 
     def games(self, username, month):
@@ -44,9 +44,9 @@ def test_a_player_is_kept_whole_or_not_at_all(tmp_path):
         "fast": (1460, 30, 1450, "bullet"),
     })
     assert crawler.visit("busy") is True
-    assert crawler.visit("idle") is False  # too few counted games
-    assert crawler.visit("late") is False  # blitz 1400 already full
-    assert crawler.visit("fast") is True  # bullet 1400 is another stratum
+    assert crawler.visit("idle") is False
+    assert crawler.visit("late") is False
+    assert crawler.visit("fast") is True
     stored = list(timelines.read_all())
     assert [row["username"] for row in stored] == ["busy", "fast"]
     assert stored[0]["band"] == 1400 and len(stored[0]["games"]) == 80
@@ -69,10 +69,8 @@ def test_players_to_revisit_come_before_the_walk(tmp_path):
 
 
 class HistorySource:
-    """Archives of the months before the sampling window: earlier, different games."""
-
     def __init__(self, players):
-        self.players = players  # username -> games per history month
+        self.players = players
         self.calls = []
 
     def games(self, username, month):
@@ -80,7 +78,7 @@ class HistorySource:
         if username not in self.players or month != config.HISTORY_MONTHS[0]:
             return []
         games = [archive_game(username, "old-opp", 1400, 1400, i) for i in range(self.players[username])]
-        for game in games:  # moved four months back, with their own ids
+        for game in games:
             game["uuid"] = "early-" + game["uuid"]
             game["end_time"] -= 120 * 86400
             game["pgn"] = game["pgn"].replace("2026.09.02", "2026.05.04")
@@ -103,10 +101,9 @@ def test_history_adds_earlier_games_and_the_sample_reads_them_joined(tmp_path):
     assert busy["games"][0]["game_id"].startswith("early-")
     starts = [(game["start"] or game["end"]) for game in busy["games"]]
     assert starts == sorted(starts)
-    assert busy["main_time_class"] == "blitz" and busy["band"] == 1400  # stratum untouched
+    assert busy["main_time_class"] == "blitz" and busy["band"] == 1400
     assert rows["fast"]["history"] == 0 and len(rows["fast"]["games"]) == 30
 
-    # A second run reads only the players still missing.
     again = HistorySource({"busy": 12, "fast": 3})
     read_history(again, ["busy", "fast"], open_history(tmp_path / "h.jsonl"))
     assert {username for username, _ in again.calls} == {"fast"}

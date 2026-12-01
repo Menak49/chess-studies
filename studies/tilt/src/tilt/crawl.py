@@ -1,22 +1,3 @@
-"""chess.com: sampling players and reading every game of their window.
-
-The walk starts from club rosters and then follows the opponent graph, as
-elo-drift does, but what it keeps is different: a visited player is either
-kept whole (every live game of `config.SAMPLING_WINDOW`) or not at all. A
-player is kept when they have enough counted games and the stratum of their
-main cadence and rating still wants players. Their earlier months are read
-afterwards, by `read_history`.
-
-Opponents met in a game join the frontier of the stratum of that game's
-cadence and their rating in it, and the walk always draws from the stratum
-that is furthest from its quota. That is what fills bullet and the thin bands
-at both ends of the rating range instead of the crowded middle of rapid alone.
-
-Meeting players through games favours the ones who play a lot. For this study
-that is close to the population of interest, players who play sessions, but it
-is a selection, and the report says so.
-"""
-
 from __future__ import annotations
 
 import json
@@ -39,7 +20,6 @@ from tilt.timeline import TimelineGame, build_timeline
 
 logger = logging.getLogger(__name__)
 
-#: Candidates kept per stratum; beyond this, new opponents are dropped.
 MAX_FRONTIER_PER_STRATUM = 50_000
 
 Stratum = tuple[str, int]
@@ -76,13 +56,11 @@ class CrawlStats:
 
 
 def main_cadence(games: list[TimelineGame]) -> str:
-    """The live cadence a player played most counted games at, blitz on a tie."""
     counts = Counter(game.time_class for game in games if game.counted)
     return max(config.LIVE_TIME_CLASSES, key=lambda name: (counts[name], name == "blitz"))
 
 
 def player_rating(games: list[TimelineGame], cadence: str) -> int | None:
-    """Median rating over the player's counted games of one cadence."""
     ratings = [game.rating for game in games if game.counted and game.time_class == cadence]
     ratings = [rating for rating in ratings if rating]
     return int(statistics.median(ratings)) if ratings else None
@@ -93,8 +71,6 @@ def stratum_label(stratum: Stratum) -> str:
 
 
 class PlayerSampler:
-    """Fills each (cadence, band) stratum with players read in full over the sampling months."""
-
     def __init__(
         self,
         source: ArchiveSource,
@@ -122,8 +98,6 @@ class PlayerSampler:
         self._last_progress_at = 0
         self.stats = CrawlStats()
 
-    # -- public API ---------------------------------------------------------
-
     @property
     def is_complete(self) -> bool:
         return all(self._kept[stratum] >= self._per_stratum for stratum in config.strata())
@@ -133,7 +107,6 @@ class PlayerSampler:
         return {stratum_label(stratum): self._kept[stratum] for stratum in config.strata()}
 
     def crawl(self, seeds: list[str], revisit: list[str] = ()) -> CrawlStats:
-        """Walk from the seeds; the players of `revisit` are read before anyone else."""
         self._resume()
         self._revisit = deque(revisit)
         seed_queue = deque(seeds)
@@ -168,7 +141,6 @@ class PlayerSampler:
         return self.stats
 
     def visit(self, username: str) -> bool:
-        """Read a player's sampling months; keep them if they qualify. Returns whether kept."""
         self._log.add(username)
         self.stats.players_visited += 1
         raw_games: list[dict[str, Any]] = []
@@ -204,16 +176,12 @@ class PlayerSampler:
         self._last_progress_at = self.stats.archives_read
         return True
 
-    # -- internals ----------------------------------------------------------
-
     def _resume(self) -> None:
         for row in self._timelines.read_all():
             self._kept[(row["main_time_class"], row["band"])] += 1
             self._queue_opponents([TimelineGame.from_dict(game) for game in row["games"]])
 
     def _next(self, seed_queue: deque[str]) -> str | None:
-        """A player to read again, else a candidate from the stratum furthest
-        from its quota, else a seed."""
         while self._revisit:
             username = self._revisit.popleft()
             if username not in self._log:
@@ -254,7 +222,6 @@ class PlayerSampler:
 
 
 def open_history(path: Path | None = None) -> KeyedJsonl:
-    """One batch of the history; `config.history_path()` is the first one."""
     return KeyedJsonl(path or config.history_path(), lambda row: row["username"])
 
 
@@ -266,12 +233,6 @@ def read_history(
     *,
     max_consecutive_failures: int = 10,
 ) -> dict[str, int]:
-    """Read `months` for each sampled player not stored yet, one line per player.
-
-    A player is stored only once every month is read, so an interrupted run
-    reads that player again and nothing else. Their sampling months, cadence and
-    stratum are untouched: the history only adds games.
-    """
     counts = {"players": 0, "archives_read": 0, "games": 0, "failures": 0}
     failures = 0
     pending = [username for username in usernames if username not in history]
@@ -309,7 +270,6 @@ _USERNAME = re.compile(r'^\{"username": "([^"]+)"')
 
 
 def _line_offsets(path: Path) -> dict[str, int]:
-    """Where each player's line starts, read from its first key only."""
     offsets: dict[str, int] = {}
     if not path.exists():
         return offsets
@@ -326,12 +286,6 @@ def _line_offsets(path: Path) -> dict[str, int]:
 def iter_sample(
     timelines_path: Path | None = None, history_paths: list[Path] | None = None
 ) -> Iterator[dict[str, Any]]:
-    """Each sampled player with their history joined, one player in memory at a time.
-
-    The sampling months come from `timelines.jsonl`, the months before from each
-    history batch the player is in. Games are merged by id and put in order;
-    `history` is the number of batches joined.
-    """
     if history_paths is None:
         history_paths = config.history_paths()
     batches = [(path, _line_offsets(path)) for path in history_paths]

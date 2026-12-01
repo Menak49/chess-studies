@@ -10,7 +10,7 @@ def test_within_fit_recovers_a_slope_despite_group_effects():
     rng = np.random.default_rng(0)
     groups = np.repeat(np.arange(200), 20)
     level = rng.normal(0, 10, 200)[groups]
-    x = rng.normal(0, 1, groups.size) + level / 5  # correlated with the group effect
+    x = rng.normal(0, 1, groups.size) + level / 5
     y = level + 2.0 * x + rng.normal(0, 1, groups.size)
     frame = pd.DataFrame({"y": y, "x": x, "fe_group": groups, "username": groups})
     fit = within_fit(frame, "y", ["x"])
@@ -27,9 +27,8 @@ def test_gap_bins_and_expected_score():
 
 
 def synthetic_frame(effect: float, seed: int = 1) -> pd.DataFrame:
-    """Sessions of games where accuracy drops by `effect` after a loss."""
     rng = np.random.default_rng(seed)
-    extra = np.random.default_rng(seed + 100)  # draws added later, kept apart
+    extra = np.random.default_rng(seed + 100)
     rows = []
     for player in range(120):
         skill = rng.normal(75, 6)

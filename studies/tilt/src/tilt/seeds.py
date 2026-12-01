@@ -1,10 +1,3 @@
-"""Starting accounts for the walk.
-
-Seeds only start it: as soon as their games have filled the frontier, the
-sampler draws from the opponent graph. They are members of large club rosters
-who had joined before the window opened, in a shuffled order fixed by the seed.
-"""
-
 from __future__ import annotations
 
 import json

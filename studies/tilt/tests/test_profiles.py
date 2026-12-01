@@ -5,7 +5,6 @@ from tilt import profiles
 
 
 def noisy_effects(tau: float, players: int = 2000, seed: int = 3) -> pd.DataFrame:
-    """Per-player estimates: a true effect drawn with spread `tau`, plus noise."""
     rng = np.random.default_rng(seed)
     errors = rng.uniform(0.02, 0.06, players)
     truth = rng.normal(-0.01, tau, players)

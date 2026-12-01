@@ -1,12 +1,3 @@
-"""The analysis frame: one row per counted game of a sampled player.
-
-Each row carries the game's own measures (result against the expectation of
-both ratings before it, time spent per move, and accuracy and blunders where
-the engine scored it) and its context from the timeline (previous result, gap,
-rank in the session, losing streak, last game across a break). The previous
-game's accuracy is joined too when the engine scored it.
-"""
-
 from __future__ import annotations
 
 import csv
@@ -24,7 +15,6 @@ RESULT_SCORE = {"win": 1.0, "draw": 0.5, "loss": 0.0}
 
 
 def expected_score(rating: float, opponent_rating: float) -> float:
-    """The Elo expectation the rating gap gives, as the sites' own systems imply it."""
     return 1.0 / (1.0 + 10.0 ** ((opponent_rating - rating) / 400.0))
 
 
@@ -38,7 +28,6 @@ def gap_bin(gap: float | None) -> str | None:
 
 
 def read_evaluations(path: Path) -> dict[tuple[str, str], dict[str, float]]:
-    """Engine scores per (game, player), from the shared evaluation CSV."""
     if not path.exists():
         return {}
     scores: dict[tuple[str, str], dict[str, float]] = {}
@@ -58,17 +47,10 @@ def read_evaluations(path: Path) -> dict[tuple[str, str], dict[str, float]]:
 
 
 def _shared(value):
-    """One copy of each short string: millions of rows repeat a handful of them."""
     return sys.intern(value) if isinstance(value, str) else value
 
 
 def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], dict]) -> pd.DataFrame:
-    """One row per counted game. `timelines` is read once, so it may be a stream.
-
-    Rows are kept as tuples rather than dicts, their repeated strings shared,
-    and turned into a frame every `CHUNK_PLAYERS` players: two years of a
-    thousand players are several million rows, too many to hold as tuples.
-    """
     window_start, window_end = window_bounds()
     rows: list[tuple] = []
     chunks: list[pd.DataFrame] = []
@@ -125,7 +107,6 @@ def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], di
                 follower.gap_seconds if item.continued else np.nan,
                 _shared(item.last_result),
                 item.last_same_pool,
-                # The same opponent as the game just before: a rematch.
                 index > 0 and linked[index - 1].game.opponent == game.opponent,
                 scores.get("accuracy", np.nan),
                 scores.get("acpl", np.nan),
@@ -145,10 +126,8 @@ def build_frame(timelines: Iterable[dict], evaluations: dict[tuple[str, str], di
     return add_derived(frame)
 
 
-#: Players whose rows are turned into a frame at once by `build_frame`.
 CHUNK_PLAYERS = 50
 
-#: The columns of `build_frame`, in the order of its rows.
 COLUMNS = [
     "username", "player_cadence", "player_band", "player_rating", "game_id", "start",
     "time_class", "time_control", "colour", "rating", "opponent_rating", "rating_after",
@@ -160,8 +139,6 @@ COLUMNS = [
 
 
 def drift_period(start: pd.Series) -> pd.Series:
-    """Each game's period for the rating drift: 0 for the window's last
-    `config.DRIFT_PERIOD_MONTHS` months, 1 for those before, and so on."""
     last = config.WINDOW[-1]
     moment = pd.to_datetime(start, unit="s", utc=True)
     months_back = (last.year - moment.dt.year) * 12 + (last.month - moment.dt.month)
@@ -169,7 +146,6 @@ def drift_period(start: pd.Series) -> pd.Series:
 
 
 def add_derived(frame: pd.DataFrame) -> pd.DataFrame:
-    """The derived columns, added in place: the frame is too large to copy."""
     frame["fe_group"] = frame["username"] + "|" + frame["time_control"]
     frame["surplus"] = frame["score"] - frame["expected"]
     frame["blunder_rate"] = 100.0 * frame["blunders"] / frame["moves_scored"]
@@ -187,7 +163,5 @@ def add_derived(frame: pd.DataFrame) -> pd.DataFrame:
     frame["report_group"] = frame["player_rating"].map(config.report_group)
     for result in ("loss", "draw"):
         frame[f"after_{result}"] = (frame["previous_result"] == result).astype(float)
-    # Each player weighs the same in the models that use every game, whatever
-    # their volume; the engine's runs are capped already, so left unweighted.
     frame["player_weight"] = 1.0 / frame.groupby("username")["game_id"].transform("size")
     return frame

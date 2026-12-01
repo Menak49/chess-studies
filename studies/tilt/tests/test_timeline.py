@@ -27,9 +27,7 @@ def test_start_epoch_reads_the_utc_headers():
 
 
 def test_think_seconds_skips_the_opening_and_adds_the_increment():
-    # White's 5th move (ply 8) took 10 s; earlier plies are book.
     assert think_seconds(PGN, "white", "180") == 10.0
-    # Black's 5th move (ply 9) took 20 s, plus a 2 s increment.
     assert think_seconds(PGN, "black", "180+2") == 22.0
 
 
@@ -84,8 +82,8 @@ def test_link_builds_sessions_streaks_and_gaps():
 
 def test_window_edges_leave_the_context_unknown():
     linked = link([game(60, 300), game(310, 9_999_000)], 0, 10_000_000)
-    assert linked[0].session_rank == 0  # may follow a game played before the window
-    assert linked[-1].continued is None  # may be followed by one after it
+    assert linked[0].session_rank == 0
+    assert linked[-1].continued is None
 
 
 def test_build_timeline_orders_and_deduplicates():
@@ -96,16 +94,15 @@ def test_build_timeline_orders_and_deduplicates():
 
 
 def test_ratings_before_a_game_come_from_the_previous_game_of_the_pool():
-    # Archived ratings are after the game: 1500 -> 1508 after a win.
     timeline = [
         game(T0, T0 + 300, "win", rating=1500, opponent_rating=1490),
         game(T0 + 310, T0 + 600, "win", rating=1508, opponent_rating=1530),
         game(T0 + 610, T0 + 900, "loss", rating=1700, opponent_rating=1650, time_class="bullet"),
     ]
     linked = link(timeline, *WINDOW)
-    assert linked[0].pre_rating is None  # first game of the pool: unknown
+    assert linked[0].pre_rating is None
     assert (linked[1].pre_rating, linked[1].opponent_pre_rating) == (1500, 1538)
-    assert linked[2].pre_rating is None  # first bullet game
+    assert linked[2].pre_rating is None
     assert linked[2].last_result == "win" and linked[2].last_same_pool is False
     assert linked[1].last_same_pool is True
 

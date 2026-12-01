@@ -1,29 +1,3 @@
-"""Do some players tilt and others not? The loss effect player by player.
-
-The other models give the average effect of a loss. Here the same comparison
-(after a loss against after a win, with the same controls) is fitted on each
-player alone, which gives one estimate per player with its standard error,
-clustered by session.
-
-One player's estimate is mostly noise: even a few thousand games leave an
-error larger than the differences between players. So the study does
-not label players from their own estimate. It asks three questions the noise
-cannot fake:
-
-* Do the estimates spread more than their errors allow? A random-effects
-  model (DerSimonian-Laird) splits their spread into noise and a true spread
-  between players, `tau`.
-* Does a player's effect in one half of the window predict it in the other?
-  The halves alternate months (the first, third, fifth... against the second,
-  fourth, sixth...), so both span the whole window; they are different games,
-  so a correlation between them can only come from a stable trait.
-* What goes with a stronger effect? A meta-regression of the estimates on
-  the player's cadence, rating and volume of play.
-
-Each estimate is also shrunk towards the mean in proportion to its noise,
-which gives each player a probability that their true effect is below zero.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -36,35 +10,23 @@ from tilt import config
 from tilt.analysis import CONTROLS, EffectRow, rank_columns, session_sample
 from tilt.statistics import Estimate, within_fit
 
-#: A player enters when they have at least this many games after a loss and
-#: as many after a win, over the window and over one half of it.
 MIN_GAMES_EACH = 30
 MIN_GAMES_EACH_HALF = 20
 
-#: The outcomes read per player: the result, and the time spent per move.
 PROFILE_OUTCOMES = ("surplus", "log_think")
 
-#: A probability above this is read as a clear sign, either way.
-CLEAR = 0.9
+CLEAR_PROBABILITY = 0.9
 
-#: The reliability a player's estimate would need to be read on its own.
 TARGET_RELIABILITY = 0.8
 
-#: (players are grouped on, outcome measured in the other half).
 CROSS_PAIRS = (("surplus", "surplus"), ("log_think", "log_think"), ("log_think", "surplus"))
 
 TERCILES = ("most", "middle", "least")
-
 
 HALVES = ("odd months", "even months")
 
 
 def with_half(frame: pd.DataFrame) -> pd.DataFrame:
-    """The frame with each game's half of the window: alternate months.
-
-    Archives are monthly in the site's time, so a few games of the last night
-    fall on the next month in UTC; outside the window, they get no half.
-    """
     month = pd.to_datetime(frame["start"], unit="s", utc=True).dt.strftime("%Y-%m")
     halves = {str(month): HALVES[index % 2] for index, month in enumerate(config.WINDOW)}
     return frame.assign(half=month.map(halves))
@@ -72,7 +34,6 @@ def with_half(frame: pd.DataFrame) -> pd.DataFrame:
 
 def _player_fit(cell: pd.DataFrame, outcome: str) -> Estimate | None:
     cell = cell.copy()
-    # Clustered by session: one player is one cluster otherwise.
     cell["username"] = cell["username"] + "#" + cell["session"].astype(str)
     regressors = ["after_loss", "after_draw", *rank_columns(cell), *CONTROLS]
     try:
@@ -88,7 +49,6 @@ def _player_fit(cell: pd.DataFrame, outcome: str) -> Estimate | None:
 
 
 def player_effects(frame: pd.DataFrame, outcome: str, min_each: int = MIN_GAMES_EACH) -> pd.DataFrame:
-    """One row per player: the loss effect on `outcome` and its standard error."""
     sample = session_sample(frame, outcome)
     rows = []
     for username, cell in sample.groupby("username"):
@@ -106,8 +66,6 @@ def player_effects(frame: pd.DataFrame, outcome: str, min_each: int = MIN_GAMES_
 
 @dataclass(frozen=True)
 class Spread:
-    """The random-effects reading of a set of per-player estimates."""
-
     players: int
     mean: float
     mean_std_error: float
@@ -120,25 +78,18 @@ class Spread:
         return self.tau ** 2
 
     def third_means(self) -> tuple[float, float]:
-        """The mean true effect of the most and the least affected third, if normal.
-
-        The thirds of the noisy estimates mix players across thirds and so
-        understate the gap; these are the thirds of the true effects.
-        """
         cut = stats.norm.ppf(2 / 3)
         offset = self.tau * float(stats.norm.pdf(cut)) * 3
         return self.mean - offset, self.mean + offset
 
     @property
     def share_negative(self) -> float:
-        """Share of players whose true effect is below zero, if effects are normal."""
         if self.tau == 0:
             return float(self.mean < 0)
         return float(stats.norm.cdf(-self.mean / self.tau))
 
 
 def spread(effects: pd.DataFrame) -> Spread:
-    """DerSimonian-Laird: the mean effect and the true spread between players."""
     weights = 1.0 / effects["std_error"] ** 2
     fixed_mean = float((weights * effects["estimate"]).sum() / weights.sum())
     q = float((weights * (effects["estimate"] - fixed_mean) ** 2).sum())
@@ -152,13 +103,6 @@ def spread(effects: pd.DataFrame) -> Spread:
 
 
 def shrink(effects: pd.DataFrame, reading: Spread) -> pd.DataFrame:
-    """Each estimate pulled towards the mean in proportion to its noise.
-
-    `reliability` is the share of an estimate's variance that is the player
-    rather than noise; `p_negative` is the probability that the player's true
-    effect is below zero, given the spread between players.
-    """
-    # A floor keeps the ranking when no spread is found, instead of ties.
     tau2 = max(reading.tau2, 1e-12)
     reliability = tau2 / (tau2 + effects["std_error"] ** 2)
     shrunk = reading.mean + reliability * (effects["estimate"] - reading.mean)
@@ -172,8 +116,6 @@ def spread_row(outcome: str, effects: pd.DataFrame) -> dict[str, object]:
     shrunk = shrink(effects, reading)
     median_games = float(effects["games"].median())
     median_variance = float(effects["std_error"].median() ** 2)
-    # Errors shrink with the square root of the games: the games a median
-    # player would need for the target reliability.
     needed = (median_games * median_variance * TARGET_RELIABILITY
               / ((1 - TARGET_RELIABILITY) * reading.tau2)) if reading.tau2 > 0 else float("inf")
     return {
@@ -189,15 +131,14 @@ def spread_row(outcome: str, effects: pd.DataFrame) -> dict[str, object]:
         "most_third_mean": round(reading.third_means()[0], 4),
         "least_third_mean": round(reading.third_means()[1], 4),
         "median_reliability": round(float(shrunk["reliability"].median()), 3),
-        "clearly_negative": int((shrunk["p_negative"] > CLEAR).sum()),
-        "clearly_positive": int((shrunk["p_negative"] < 1 - CLEAR).sum()),
+        "clearly_negative": int((shrunk["p_negative"] > CLEAR_PROBABILITY).sum()),
+        "clearly_positive": int((shrunk["p_negative"] < 1 - CLEAR_PROBABILITY).sum()),
         "median_games": int(median_games),
         "games_needed": int(round(needed)) if np.isfinite(needed) else -1,
     }
 
 
 def half_effects(frame: pd.DataFrame, outcome: str) -> dict[str, pd.DataFrame]:
-    """The per-player effects in each half of the window."""
     frame = with_half(frame)
     return {
         half: player_effects(cell, outcome, MIN_GAMES_EACH_HALF)
@@ -206,7 +147,6 @@ def half_effects(frame: pd.DataFrame, outcome: str) -> dict[str, pd.DataFrame]:
 
 
 def correlation(first: pd.Series, second: pd.Series, count: int | None = None) -> dict[str, float]:
-    """Pearson correlation with a Fisher interval on `count` independent units."""
     count = len(first) if count is None else count
     value = float(np.corrcoef(first, second)[0, 1])
     error = 1.0 / np.sqrt(max(count - 3, 1))
@@ -218,12 +158,6 @@ def correlation(first: pd.Series, second: pd.Series, count: int | None = None) -
 
 
 def half_split(halves: dict[str, dict[str, pd.DataFrame]]) -> list[dict[str, object]]:
-    """How far a player's effect in one half predicts it in the other.
-
-    For two different outcomes, each is read in a different half, both ways,
-    and the two correlations are pooled: reading both in the same games would
-    let one game's luck move both.
-    """
     rows = []
     for first, second in CROSS_PAIRS:
         parts = sorted(halves[first])
@@ -237,8 +171,6 @@ def half_split(halves: dict[str, dict[str, pd.DataFrame]]) -> list[dict[str, obj
             right = halves[second][half_b][["username", "estimate"]]
             pairs.append(left.merge(right, on="username", suffixes=("_a", "_b")))
         joined = pd.concat(pairs)
-        # Both orders hold mostly the same players: the interval counts each
-        # player once, not each pair.
         result = correlation(joined["estimate_a"], joined["estimate_b"],
                              count=int(joined["username"].nunique()))
         rows.append({"grouped_on": first, "measured": second, **result})
@@ -246,12 +178,6 @@ def half_split(halves: dict[str, dict[str, pd.DataFrame]]) -> list[dict[str, obj
 
 
 def terciles(effects: pd.DataFrame, cadence: pd.Series) -> pd.Series:
-    """Each player's third of the shrunk effect, among players of their cadence.
-
-    Inside a cadence, since bullet players have less time to save and would
-    otherwise fill the bottom third of any speed-up ranking. `most` is the
-    third with the most negative effect: the most tilted, or the fastest.
-    """
     shrunk = shrink(effects, spread(effects)).set_index("username")["shrunk"]
     frame = pd.DataFrame({"shrunk": shrunk, "cadence": cadence.reindex(shrunk.index)})
     ranks = frame.groupby("cadence")["shrunk"].rank(pct=True, method="first")
@@ -259,12 +185,6 @@ def terciles(effects: pd.DataFrame, cadence: pd.Series) -> pd.Series:
 
 
 def cross_half_groups(frame: pd.DataFrame, halves: dict[str, dict[str, pd.DataFrame]]) -> list[EffectRow]:
-    """The loss effect in one half, by the player's third in the other half.
-
-    Each game is given the group its player fell in during the other half, so
-    its own luck played no part in the grouping. One fit per pair, errors
-    clustered by player.
-    """
     frame = with_half(frame)
     cadence = frame.groupby("username")["player_cadence"].first()
     rows: list[EffectRow] = []
@@ -302,7 +222,6 @@ def cross_half_groups(frame: pd.DataFrame, halves: dict[str, dict[str, pd.DataFr
 
 
 def player_traits(frame: pd.DataFrame) -> pd.DataFrame:
-    """What is known of each player before any tilt: cadence, rating, how they play."""
     sessions = frame.groupby(["username", "session"]).size().groupby("username").mean()
     traits = frame.groupby("username").agg(cadence=("player_cadence", "first"),
                                            rating=("player_rating", "first"),
@@ -312,11 +231,6 @@ def player_traits(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def traits(effects: pd.DataFrame, player: pd.DataFrame) -> list[dict[str, object]]:
-    """Meta-regression of the per-player effects on the player's traits.
-
-    Weighted by the inverse of each estimate's noise plus the true spread, as
-    a random-effects model weighs them; errors robust to a wrong weight.
-    """
     reading = spread(effects)
     data = effects.merge(player, left_on="username", right_index=True)
     design = pd.DataFrame({
@@ -350,8 +264,6 @@ def traits(effects: pd.DataFrame, player: pd.DataFrame) -> list[dict[str, object
 
 @dataclass
 class Profiles:
-    """Everything the report reads about players' profiles."""
-
     spread: pd.DataFrame
     half_split: pd.DataFrame
     cross_half: list[EffectRow]
@@ -380,11 +292,6 @@ def profiles(frame: pd.DataFrame) -> Profiles:
 
 
 def place(estimate: float, std_error: float, row: pd.Series) -> dict[str, float]:
-    """Where one outside player falls, given the sample's spread for that outcome.
-
-    `percentile` is the share of sampled players whose true effect is above
-    the player's shrunk one, i.e. who tilt less.
-    """
     tau2 = max(float(row["tau"]) ** 2, 1e-12)
     reliability = tau2 / (tau2 + std_error ** 2)
     shrunk = float(row["mean"]) + reliability * (estimate - float(row["mean"]))

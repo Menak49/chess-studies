@@ -1,11 +1,3 @@
-"""One named player, read like a sampled one and measured by the same models.
-
-A player chosen by hand is not part of the sample: adding them would bend the
-strata. They are stored apart and compared with the sample instead. With one
-player, errors cannot be clustered by player, so they are clustered by session.
-Results go under `data/tilt/` and are not tracked.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -24,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 def read_player(source: ArchiveSource, username: str) -> dict:
-    """The player's window as a timeline row, whatever their rating or volume."""
     username = username.lower()
     raw_games: list[dict] = []
     for month in config.WINDOW:
@@ -42,12 +33,6 @@ def read_player(source: ArchiveSource, username: str) -> dict:
 
 
 def session_clusters(frame: pd.DataFrame) -> pd.DataFrame:
-    """The frame with each session standing in for a player as the cluster.
-
-    The models cluster on `username`; for a single player that is one cluster.
-    The fixed effects (`fe_group`) and weights are computed before, so only
-    the clustering changes.
-    """
     frame = frame.copy()
     frame["username"] = frame["username"] + "#" + frame["session"].astype(str)
     return frame
@@ -62,16 +47,12 @@ def personal_effects(row: dict) -> pd.DataFrame:
     for model in (main_effects, gap_contrast, by_streak, by_cadence, behaviour):
         try:
             rows += [effect.as_dict() for effect in model(frame)]
-        except (ValueError, KeyError, np.linalg.LinAlgError) as exc:  # too few games for a model
+        except (ValueError, KeyError, np.linalg.LinAlgError) as exc:
             logger.warning("%s: %s", model.__name__, exc)
     return pd.DataFrame(rows)
 
 
 def personal_profile(effects: pd.DataFrame) -> pd.DataFrame:
-    """The player's own loss effects placed in the sample's spread of players.
-
-    Needs the sample's `profiles_spread.csv`, written by `report`.
-    """
     from tilt.profiles import PROFILE_OUTCOMES, place
 
     path = config.TABLES / "profiles_spread.csv"
@@ -96,5 +77,4 @@ def personal_dir() -> Path:
 
 
 def open_personal():
-    """Named players read over the current window; a new window starts a new file."""
     return open_timelines(config.DATA / "raw" / f"personal_from_{config.WINDOW[0]}.jsonl")

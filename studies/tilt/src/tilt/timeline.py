@@ -1,19 +1,3 @@
-"""One player's games in order, and what came just before each of them.
-
-A chess.com archive lists a month of games, each seen from both sides. This
-module turns it into the sampled player's own timeline: one entry per live game,
-from that player's side, with when it started and ended. `link` then reads the
-timeline in order and gives each game its context: the result of the previous
-game, how long the player waited before starting this one, its rank in the
-session, the losing streak behind it, and both ratings as they stood before it.
-
-chess.com archives give each side's rating *after* the game. A rating that
-already contains the game's result cannot set its expectation, so the rating
-before a game is read from the player's previous game in the same pool (same
-cadence and rules), and the opponent's is the opponent's rating after the game
-minus the opposite of the player's own change.
-"""
-
 from __future__ import annotations
 
 import re
@@ -33,8 +17,6 @@ _CLOCK = re.compile(r"\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]")
 
 @dataclass(frozen=True)
 class TimelineGame:
-    """One live game, from the sampled player's side."""
-
     game_id: str
     url: str
     start: int | None
@@ -50,12 +32,8 @@ class TimelineGame:
     result: str
     result_code: str
     ply_count: int
-    #: Rated standard chess with both ratings known: the game enters the
-    #: result and time outcomes, at any live cadence.
     counted: bool
-    #: Counted, at a cadence the engine scores (blitz, rapid), long enough.
     scorable: bool
-    #: Mean seconds the player spent per move after the opening, from the clock.
     think_seconds: float | None
 
     def to_dict(self) -> dict[str, Any]:
@@ -68,33 +46,22 @@ class TimelineGame:
 
 @dataclass(frozen=True)
 class LinkedGame:
-    """A game with the context the tilt question needs."""
-
     game: TimelineGame
-    #: Seconds from the end of the previous game to the start of this one.
     gap_seconds: int | None
     session: int
     session_rank: int
     previous_result: str | None
     previous_game_id: str | None
     previous_result_code: str | None
-    #: Consecutive losses just before this game, inside the session.
     loss_streak: int
-    #: Whether the player started another game in the same session afterwards;
-    #: None at the end of the window, where the answer is unknown.
     continued: bool | None
-    #: The game just before, even across a break, and whether it was played in
-    #: the same rating pool: the comparison that separates tilt from the rating.
     last_result: str | None = None
     last_same_pool: bool | None = None
-    #: Both ratings before the game; None for a player's first game of a pool
-    #: in the window, whose starting rating is unknown.
     pre_rating: int | None = None
     opponent_pre_rating: int | None = None
 
 
 def parse_game(raw: dict[str, Any], username: str) -> TimelineGame | None:
-    """The sampled player's view of an archived game, or None if it is not live."""
     if raw.get("time_class") not in config.LIVE_TIME_CLASSES:
         return None
     white, black = raw.get("white"), raw.get("black")
@@ -151,7 +118,6 @@ def parse_game(raw: dict[str, Any], username: str) -> TimelineGame | None:
 
 
 def start_epoch(headers: dict[str, str]) -> int | None:
-    """When the game started, from the `UTCDate` and `UTCTime` headers."""
     date, clock = headers.get("UTCDate"), headers.get("UTCTime")
     if not date or not clock:
         return None
@@ -163,12 +129,6 @@ def start_epoch(headers: dict[str, str]) -> int | None:
 
 
 def think_seconds(pgn: str, colour: str, time_control: str) -> float | None:
-    """Mean seconds one side spent per move, past the opening plies the engine skips.
-
-    The clock after each move is in the PGN; the time a move took is the clock
-    before it, plus the increment, minus the clock after it. Book moves are left
-    out for the same reason the engine skips them.
-    """
     base_text, _, increment_text = time_control.partition("+")
     try:
         base, increment = float(base_text), float(increment_text or 0)
@@ -190,7 +150,6 @@ def think_seconds(pgn: str, colour: str, time_control: str) -> float | None:
 
 
 def build_timeline(raw_games: Iterable[dict[str, Any]], username: str) -> list[TimelineGame]:
-    """The player's live games, in the order they were played, each once."""
     games: dict[str, TimelineGame] = {}
     for raw in raw_games:
         game = parse_game(raw, username)
@@ -200,14 +159,6 @@ def build_timeline(raw_games: Iterable[dict[str, Any]], username: str) -> list[T
 
 
 def link(timeline: list[TimelineGame], window_start: int, window_end: int) -> list[LinkedGame]:
-    """Give each game of a timeline its context.
-
-    The previous game is the one just before in time, whatever its cadence.
-    A gap of `SESSION_BREAK_SECONDS` or more, or a missing start time, opens a
-    new session. Near the edges of the window the context is unknown rather than
-    empty: the first game may follow one played the day before the window
-    opened, and the last may have been followed by one after it closed.
-    """
     linked: list[LinkedGame] = []
     session = 0
     rank = 0
@@ -242,8 +193,6 @@ def link(timeline: list[TimelineGame], window_start: int, window_end: int) -> li
                 game=game,
                 gap_seconds=gap,
                 session=session,
-                # A game at the very start of the window may not be the first of
-                # its session; its rank is unknown and it is marked 0.
                 session_rank=0 if at_left_edge else rank,
                 previous_result=previous.result if in_session else None,
                 previous_game_id=previous.game_id if in_session else None,
@@ -260,7 +209,6 @@ def link(timeline: list[TimelineGame], window_start: int, window_end: int) -> li
         )
         previous = game
 
-    # Whether each game was followed by another in the same session.
     for index, item in enumerate(linked):
         if index + 1 < len(linked):
             follower = linked[index + 1]
@@ -271,7 +219,6 @@ def link(timeline: list[TimelineGame], window_start: int, window_end: int) -> li
 
 
 def window_bounds(months: tuple = config.WINDOW) -> tuple[int, int]:
-    """Epoch seconds of the start of the first month and the end of the last."""
     first, last = months[0], months[-1]
     start = datetime(first.year, first.month, 1, tzinfo=timezone.utc)
     following = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=timezone.utc)

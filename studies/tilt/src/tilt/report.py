@@ -1,11 +1,3 @@
-"""Tables and figures of the study, rebuilt from whatever has been collected.
-
-The outcomes that need no engine (result, time per move, behaviour) cover
-every counted game; accuracy and blunders cover the games the engine scored.
-Accuracy is a check on a small sample, so it has tables but no figure: the
-figures show the result, in Elo points, and the time per move.
-"""
-
 from __future__ import annotations
 
 import json
@@ -41,14 +33,10 @@ from tilt.profiles import profiles  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-#: One series per panel, so one hue: the blue of the repository's other figures.
 MARK, INK, MUTED, GRID = "#1c5cab", "#2b2b2b", "#6b6b6b", "#e6e6e3"
 
-#: Elo points per point of score in an even game: the slope of the Elo curve
-#: at 50% is ln(10) / 400 x 0.25, so 0.01 of score is about 7 points.
 ELO_PER_SCORE = 400 / (math.log(10) * 0.25)
 
-#: The outcomes drawn: scale, unit, file name and headline.
 FIGURE_OUTCOMES = {
     "surplus": (ELO_PER_SCORE, "Elo points", "result.png",
                 "How much worse the game after a loss goes than the game after a win, in Elo points"),
@@ -59,7 +47,6 @@ FIGURE_OUTCOMES = {
 RATING_NOTE = ("Measured against the player's rating after the previous game: the points lost in that "
                "loss are already counted, the gap comes on top. ")
 
-#: The breakdowns: table, panel title, axis label.
 PANELS = [
     ("by_gap", "By the wait before the next game", "time between the end of the last game and the next"),
     ("by_streak", "By the number of losses in a row", "losses in a row before the game"),
@@ -70,10 +57,6 @@ PANELS = [
 
 
 def load_frame() -> tuple[pd.DataFrame, list[dict]]:
-    """The analysis frame, and a few facts per player for the sample summary.
-
-    Timelines are streamed: only one player's games are held at a time.
-    """
     players: list[dict] = []
 
     def stream():
@@ -131,7 +114,6 @@ def generate_report() -> list[Path]:
 
 
 def generate_figures() -> list[Path]:
-    """The figures alone, redrawn from the tables already in reports/tables/."""
     names = ["main_effects", "by_gap", "by_streak", "persistence", "by_cadence", "by_rating_group"]
     frames = {name: pd.read_csv(config.TABLES / f"{name}.csv", dtype={"term": str}) for name in names}
     cross_half = pd.read_csv(config.TABLES / "profiles_cross_half.csv", dtype={"term": str})
@@ -151,7 +133,6 @@ def write_figures(frames: dict[str, pd.DataFrame], cross_half: pd.DataFrame) -> 
 
 
 def write_profiles(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[Path]]:
-    """The player-by-player reading. Per-player rows name players: kept under data/."""
     reading = profiles(frame)
     cross_half = pd.DataFrame([row.as_dict() for row in reading.cross_half])
     written = [
@@ -187,7 +168,6 @@ def _value_label(value: float, outcome: str) -> str:
 
 
 def _draw_effects(axis, rows: pd.DataFrame, labels: list[str], outcome: str) -> None:
-    """Points with their 95% intervals, each labelled with its value."""
     scale = FIGURE_OUTCOMES[outcome][0]
     positions = list(range(len(rows)))
     estimates = rows["estimate"].to_numpy() * scale
@@ -205,7 +185,6 @@ def _draw_effects(axis, rows: pd.DataFrame, labels: list[str], outcome: str) -> 
 
 
 def plot_panels(frames: dict[str, pd.DataFrame], outcome: str, path: Path) -> Path | None:
-    """The effect of a loss on one outcome, broken down five ways."""
     _, unit, _, headline = FIGURE_OUTCOMES[outcome]
     data = []
     for name, title, xlabel in PANELS:
@@ -263,7 +242,6 @@ def plot_panels(frames: dict[str, pd.DataFrame], outcome: str, path: Path) -> Pa
 
 
 def plot_profiles(cross_half: pd.DataFrame, path: Path) -> Path:
-    """The loss effect in one half of the window, by the player's third in the other half."""
     panels = [
         ("grouped on surplus", "surplus",
          "Result: those who tilted most in the other\nmonths still tilt most"),
@@ -286,7 +264,6 @@ def plot_profiles(cross_half: pd.DataFrame, path: Path) -> Path:
         axis.set_xlabel(xlabels[model], fontsize=8, color=MUTED)
         axis.set_ylabel(f"after a loss, compared with after a win\n{FIGURE_OUTCOMES[outcome][1]}",
                         fontsize=9, color=INK)
-    # The two result panels on one scale, so their thirds compare by eye.
     result_axes = [axis for axis, panel in zip(axes, panels) if panel[1] == "surplus"]
     low = min(axis.get_ylim()[0] for axis in result_axes)
     high = max(axis.get_ylim()[1] for axis in result_axes)
