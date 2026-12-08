@@ -16,14 +16,15 @@ requires-python = ">=3.10"
 elo-drift = "elo_drift.cli:main"
 trap-immunity = "trap_immunity.cli:main"
 tilt = "tilt.cli:main"
+cheaters = "cheaters.cli:main"
 
 # The shared package lives in src/, each study's package in studies/<name>/src/.
 [tool.setuptools.packages.find]
-where = ["src", "studies/elo-drift/src", "studies/trap-immunity/src", "studies/tilt/src"]
+where = ["src", "studies/elo-drift/src", "studies/trap-immunity/src", "studies/tilt/src", "studies/cheaters/src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "studies/elo-drift/tests", "studies/trap-immunity/tests", "studies/tilt/tests"]
-pythonpath = ["src", "studies/elo-drift/src", "studies/trap-immunity/src", "studies/tilt/src"]
+testpaths = ["tests", "studies/elo-drift/tests", "studies/trap-immunity/tests", "studies/tilt/tests", "studies/cheaters/tests"]
+pythonpath = ["src", "studies/elo-drift/src", "studies/trap-immunity/src", "studies/tilt/src", "studies/cheaters/src"]
 
 [tool.ruff]
 line-length = 100
