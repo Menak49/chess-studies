@@ -1,0 +1,14 @@
+{
+  "statuses_known_pct": {
+    "chesscom": 100.0,
+    "lichess": 100.0
+  },
+  "players": {
+    "chesscom": 324,
+    "lichess": 324
+  },
+  "exposure_games": {
+    "chesscom": 127208,
+    "lichess": 113671
+  }
+}
