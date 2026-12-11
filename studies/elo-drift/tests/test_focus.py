@@ -153,7 +153,7 @@ def test_the_findings_have_three_parts_and_flag_the_redrawn_figure(tmp_path):
         evaluations_path=evaluations_path, focus_evaluations_path=focus_path, data_raw=raw,
         output_root=tmp_path / "out", site_replicates=20, conversion_replicates=40,
     )
-    text = artefacts.findings.read_text(encoding="utf-8")
+    text = artefacts.report.read_text(encoding="utf-8")
     for heading in ("## Part 1.", "## Part 2.", "## Part 3."):
         assert heading in text
     assert text.index("## Part 1.") < text.index("## Part 2.") < text.index("## Part 3.")
@@ -173,4 +173,4 @@ def test_part_one_says_so_when_the_focus_corpus_is_missing(tmp_path):
         evaluations_path=evaluations_path, data_raw=raw, output_root=tmp_path / "out",
         site_replicates=20, conversion_replicates=40,
     )
-    assert "has not been collected" in artefacts.findings.read_text(encoding="utf-8")
+    assert "has not been collected" in artefacts.report.read_text(encoding="utf-8")

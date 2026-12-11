@@ -6,7 +6,7 @@ the next one expects it:
     collect   both sites' APIs -> data/raw/<platform>/games_<year>.jsonl (+ rating snapshots)
     survey    both sites' APIs -> data/raw/conversion/ (current ratings, linked accounts)
     evaluate  stored PGNs      -> data/processed/evaluations.csv
-    report    everything above -> reports/ (tables, figures, findings)
+    report    everything above -> reports/ (tables, figures, report)
 """
 
 from __future__ import annotations
@@ -223,7 +223,7 @@ def run_report(args: argparse.Namespace) -> int:
         ),
         max_per_player=args.max_per_player,
     )
-    logging.getLogger("report").info("findings: %s", artifacts.findings)
+    logging.getLogger("report").info("report: %s", artifacts.report)
     return 0
 
 
@@ -292,7 +292,7 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--engine", type=Path, default=config.ENGINE_PATH, help="UCI engine binary")
     evaluate.set_defaults(handler=run_evaluate)
 
-    report = subcommands.add_parser("report", help="compare years and sites and write the findings")
+    report = subcommands.add_parser("report", help="compare years and sites and write the report")
     report.add_argument(
         "--evaluations", type=Path, default=None, help="engine output CSV to analyse"
     )
