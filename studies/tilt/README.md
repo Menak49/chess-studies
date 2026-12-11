@@ -51,8 +51,7 @@ archive's `end_time`), its **rank** in the session and the **losing streak**
 behind it.
 
 A game is **counted** when it is rated standard chess from the initial
-position, at bullet, blitz or rapid. Two outcomes are measured on it, with no
-engine:
+position, at bullet, blitz or rapid. Two outcomes are measured on it:
 
 - **the result against expectation**: the score (1, ½, 0) minus the Elo
   expectation of both ratings before the game. This is the main outcome;
@@ -66,13 +65,6 @@ same pool (same cadence and rules), and the opponent's is their rating after
 the game minus the opposite of the player's own change. A player's first game
 of each pool in the window has no rating before it and is left out of the
 models.
-
-An engine check comes from the first version of the study, which sampled blitz
-and rapid players only. It re-analysed a run of up to 60 consecutive games per
-player with Stockfish 19 at depth 12 (8 opening plies skipped): **accuracy**
-and **blunders per 100 moves** (a move that gives away at least 20 points of
-expected score). Those players are read again first by `collect`, so their
-scores still join the new sample.
 
 ## How it is compared
 
@@ -106,8 +98,8 @@ Three alternative explanations need more than a control:
   stronger than their rating says. The loss effect is also measured against a
   new opponent only.
 - **Form.** A player having a bad day plays badly, loses, and plays badly
-  again. On the engine sample, the study compares losses and wins *played
-  equally well*, by adding the previous game's own accuracy to the model.
+  again. A bad day would last through a break of a few hours, so the same
+  comparison across breaks tests it too.
 
 Then the loss effect is broken down by the wait before the next game, by the
 length of the losing streak, by cadence and by rating group. For the wait, a
@@ -166,10 +158,6 @@ spread of players (`<username>_profile.csv`): shrunk towards the sample's
 mean, with the probability that they are below zero and the share of sampled
 players who tilt less.
 
-`evaluate --workers 4` re-runs Stockfish on the first version's runs
-(`data/tilt/raw/scored_games.jsonl`, about 19,000 games, 2.5 hours). Its scores
-are in `data/tilt/processed/evaluations.csv` already.
-
 ## Files
 
 ```
@@ -178,7 +166,7 @@ src/tilt/
   timeline.py    one player's games in order, sessions, gaps, streaks, ratings before each game
   crawl.py       sampling players, reading their history, streaming the sample
   seeds.py       club rosters that start the walk
-  dataset.py     the analysis frame, joined with the engine's scores
+  dataset.py     the analysis frame
   statistics.py  within-player least squares, errors clustered by player
   analysis.py    the models
   profiles.py    the loss effect player by player: spread, split in halves, traits
@@ -189,7 +177,7 @@ reports/
   tables/        every estimate, as CSV, and sample.json; profiles_*.csv for players' profiles
   figures/       result.png (in Elo points) and time_per_move.png: the loss effect by
                  wait, streak, break, cadence and rating; profiles.png by the player's
-                 third in the other half. Accuracy has tables only.
+                 third in the other half.
 ```
 
 Data lives under `data/tilt/` (not tracked):
@@ -200,5 +188,4 @@ Data lives under `data/tilt/` (not tracked):
   per batch;
 - `raw/personal_from_2024-11.jsonl`: players read by `personal`;
 - `v1/`: the first sample;
-- `raw/scored_games.jsonl` and `processed/evaluations.csv`: the engine check;
 - `processed/player_profiles.csv`: each sampled player's own estimates.

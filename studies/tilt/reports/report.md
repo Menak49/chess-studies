@@ -153,25 +153,6 @@ game is a habit, not how the loss costs points.
 
 ![Players by their tilt in the other half](figures/profiles.png)
 
-## The engine check
-
-A first version of the study re-analysed up to 60 games per player of 322
-blitz and rapid players with Stockfish 19 at depth 12: 11,609 games played
-right after another one.
-
-| After a loss, against after a win | Estimate | 95% interval |
-|---|---|---|
-| Accuracy (points) | -0.12 | -0.36 to +0.13 |
-| Accuracy, losses and wins played equally well | -0.20 | -0.46 to +0.06 |
-| Accuracy after 3+ losses in a row | -0.63 | -1.21 to -0.05 |
-| Blunders per 100 moves after 3+ losses | +0.64 | +0.12 to +1.17 |
-
-Accuracy points the same way as the result, too weakly to be seen on a sample
-350 times smaller except after long streaks. On accuracy, a quick relaunch
-(under 30 seconds) costs 0.37 points while waiting longer costs nothing (p =
-0.013), but the result shows no such difference and the split was chosen
-after looking at the data: a lead, not a finding.
-
 ## How to read it
 
 - **A loss is compared with a win, not with nothing.** The design cannot say
