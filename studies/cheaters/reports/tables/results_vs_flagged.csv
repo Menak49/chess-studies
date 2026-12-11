@@ -1,0 +1,29 @@
+site,cadence,level,opponent,games,score_pct,expected_pct,score_minus_expected_pct,ci_low,ci_high,mean_change
+chess.com,all,all,future banned,2155,45.452,49.834,-4.382,-6.52,-2.294,-0.628
+chess.com,all,all,everyone else,124971,50.274,50.101,0.173,-0.06,0.426,0.073
+chess.com,bullet,all,future banned,992,46.774,50.074,-3.3,-6.637,-0.117,-0.55
+chess.com,bullet,all,everyone else,62305,50.057,50.067,-0.01,-0.321,0.301,0.036
+chess.com,blitz,all,future banned,582,47.079,49.776,-2.697,-6.237,0.707,-0.426
+chess.com,blitz,all,everyone else,39318,50.102,50.02,0.082,-0.298,0.474,0.047
+chess.com,rapid,all,future banned,581,41.566,49.483,-7.917,-11.267,-3.378,-0.964
+chess.com,rapid,all,everyone else,23348,51.144,50.331,0.812,0.173,1.45,0.215
+chess.com,all,low (400-999),future banned,541,48.059,50.224,-2.164,-6.208,1.735,-0.126
+chess.com,all,low (400-999),everyone else,33961,50.509,50.08,0.429,-0.048,0.9,0.121
+chess.com,all,middle (1000-1599),future banned,726,43.802,49.201,-5.4,-9.668,-1.284,-0.873
+chess.com,all,middle (1000-1599),everyone else,46201,49.869,49.936,-0.067,-0.391,0.289,0.033
+chess.com,all,high (1600-2199),future banned,888,45.214,50.115,-4.901,-7.803,-1.616,-0.734
+chess.com,all,high (1600-2199),everyone else,44809,50.513,50.288,0.225,-0.176,0.643,0.077
+Lichess,all,all,future banned,1259,45.711,52.366,-6.655,-9.134,-3.91,-1.118
+Lichess,all,all,everyone else,112412,52.082,51.689,0.393,0.164,0.661,0.076
+Lichess,bullet,all,future banned,438,48.63,55.24,-6.61,-11.3,-1.916,-0.571
+Lichess,bullet,all,everyone else,52270,53.841,53.355,0.486,0.203,0.829,0.081
+Lichess,blitz,all,future banned,343,47.668,51.245,-3.577,-8.135,1.334,-0.621
+Lichess,blitz,all,everyone else,35718,51.748,51.127,0.621,0.201,1.068,0.086
+Lichess,rapid,all,future banned,478,41.632,50.536,-8.905,-11.993,-5.528,-1.977
+Lichess,rapid,all,everyone else,24424,48.807,48.947,-0.141,-0.683,0.452,0.049
+Lichess,all,low (800-1399),future banned,323,38.39,43.831,-5.441,-10.491,-0.785,-2.183
+Lichess,all,low (800-1399),everyone else,26400,46.53,45.832,0.699,0.146,1.251,-0.236
+Lichess,all,middle (1400-1999),future banned,362,49.309,52.187,-2.878,-7.631,2.308,0.017
+Lichess,all,middle (1400-1999),everyone else,42180,50.37,49.753,0.617,0.268,1.07,0.178
+Lichess,all,high (2000-2599),future banned,574,47.561,57.281,-9.72,-13.238,-6.023,-1.235
+Lichess,all,high (2000-2599),everyone else,43832,57.074,57.081,-0.008,-0.323,0.285,0.165

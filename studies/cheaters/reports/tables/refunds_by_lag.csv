@@ -1,0 +1,5 @@
+site,last_game_to_ban,losses_to_banned,refunded_pct,ci_low,ci_high
+chess.com,0-7 days,179,50.232,42.071,57.429
+chess.com,7-30 days,275,15.228,10.117,20.621
+chess.com,30-90 days,334,3.932,1.401,6.715
+chess.com,90+ days,170,3.805,1.461,6.645
