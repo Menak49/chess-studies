@@ -158,10 +158,17 @@ three exceptions at 1200-1599, where the games are fewer: the Caro-Kann (+1.9,
 to +15.6). Every interval is in `before_after.csv`.
 
 - **Rosen's Englund trap** follows the Stafford: a wave after its video, and a
-  fall rate divided by two or more at 1200-1999. On chess.com, the classic
-  Englund fall rate at 1200-1599 dropped from 47% to 22% (a drop of 25 points,
-  95% interval 19 to 30).
-- **Traps without a video of their own** barely moved, and for the Kieninger
+  fall rate divided by two or more at 1200-1999.
+- **The classic Englund is the exception.** It has no video of its own, yet
+  its fall rate dropped by 15 points on Lichess, from 37% to 22% at 1200-1599
+  and from 36% to 21% at 1600-1999 (95% intervals within half a point). On
+  chess.com it went from 47% to 22% at 1200-1599 (a drop of 25 points, 95%
+  interval 19 to 30). Both Englund lines start with 1.d4 e5, which twice as
+  many players chose after 2020 (3.5% to 6.8%), and the after period only
+  starts in March 2021, after Rosen's video. Players who learned his line may
+  have learned the gambit as a whole, but this study cannot separate that from
+  the boom.
+- **The other traps without a video** barely moved, and for the Kieninger
   and the Siberian, victims fell *more* often after 2020. The likely reason is
   the boom itself: at the same rating, the new players were less experienced.
   These traps are rare, so the boom brought new victims rather than knowledge.
