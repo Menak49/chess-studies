@@ -2,7 +2,7 @@
 data/*
 !data/.gitkeep
 # studies/*/reports/ is tracked on purpose: it is each study's deliverable, and
-# findings.md links to the tables and figures next to it.
+# report.md links to the tables and figures next to it.
 tools/stockfish/
 
 # Secrets (API tokens): see .env.example

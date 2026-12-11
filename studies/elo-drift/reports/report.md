@@ -1,5 +1,15 @@
 # What does a chess rating buy? chess.com and Lichess, 2014-2026
 
+## In short
+
+- **On a fixed clock, nothing moved.** At 3+0 blitz and at one rapid clock per site, none of the four pools shows a detectable change in the accuracy a rating buys between 2014 and 2026.
+- **With every clock mixed, only Lichess blitz moves, and ratings there got harder to reach, not easier.** A Lichess blitz 1500 scored 1.65 accuracy points lower in 2014 than in 2026 (95% interval -2.53 to -0.78). The other three pools show no detectable trend.
+- **Accuracy is too noisy to convert a rating from one site to the other.** The Lichess offset at chess.com 1500 moves by a median of 145 points from one year to the next. The conversion uses people who hold an account on both sites instead.
+- **In 2026, Lichess ratings run higher at this level:** a chess.com rapid 1200 is about a Lichess rapid 1565; a chess.com blitz 1200 is about a Lichess blitz 1590.
+- **The first version of the study was wrong.** It found that chess.com ratings had become easier to reach. chess.com moved 10|0 from blitz to rapid in 2020, and once only the time controls that never changed class are compared, the rapid gap disappears (-0.04, 95% interval -0.93 to +0.85).
+
+The [README](../README.md) gives the design and the commands.
+
 The study has three parts, from the simplest to the most detailed.
 
 1. **One clock.** Only 3+0 blitz games, and 15+10 (chess.com) or 10+0 (Lichess) rapid games. With the clock identical every year there is nothing to correct for, so the comparison is direct.
@@ -12,10 +22,10 @@ Only games played at 3+0 (blitz) or, for rapid, at 15+10 on chess.com and 10+0 o
 
 **What it shows** (accuracy points per year at a fixed rating; positive = the same rating plays better):
 
-- **chess.com 3+0** (2014-2026): no detectable change (-0.024 per year, 95% CI -0.088 to +0.040). A rating of 1500 in 2014 played 1.18 points more accurately than the same rating in 2026 (95% CI -0.04 to +2.40).
-- **chess.com 15+10** (2014-2026): no detectable change (+0.057 per year, 95% CI -0.005 to +0.118). A rating of 1500 in 2014 played 0.51 points less accurately than the same rating in 2026 (95% CI -1.62 to +0.59).
-- **Lichess 3+0** (2014-2026): no detectable change (+0.022 per year, 95% CI -0.084 to +0.128). A rating of 1500 in 2014 played 0.97 points less accurately than the same rating in 2026 (95% CI -2.94 to +1.01).
-- **Lichess 10+0** (2018-2026): no detectable change (-0.080 per year, 95% CI -0.210 to +0.051). A rating of 1500 in 2018 played 1.20 points more accurately than the same rating in 2026 (95% CI -0.29 to +2.69).
+- **chess.com 3+0** (2014-2026): no detectable change (-0.024 per year, 95% interval -0.088 to +0.040). A rating of 1500 in 2014 played 1.18 points more accurately than the same rating in 2026 (95% interval -0.04 to +2.40).
+- **chess.com 15+10** (2014-2026): no detectable change (+0.057 per year, 95% interval -0.005 to +0.118). A rating of 1500 in 2014 played 0.51 points less accurately than the same rating in 2026 (95% interval -1.62 to +0.59).
+- **Lichess 3+0** (2014-2026): no detectable change (+0.022 per year, 95% interval -0.084 to +0.128). A rating of 1500 in 2014 played 0.97 points less accurately than the same rating in 2026 (95% interval -2.94 to +1.01).
+- **Lichess 10+0** (2018-2026): no detectable change (-0.080 per year, 95% interval -0.210 to +0.051). A rating of 1500 in 2018 played 1.20 points more accurately than the same rating in 2026 (95% interval -0.29 to +2.69).
 
 Negative means ratings have become easier to reach: the same number buys less accurate play now. An accuracy point is worth very roughly 100-250 rating points, so differences under about half a point are within the noise of this design.
 
@@ -67,16 +77,16 @@ Built from 24,193 player-observations (19,127 games, 18,195 players) re-analysed
 
 #### 1. Year by year: does a given rating buy the same play as it used to?
 
-- **chess.com blitz** (2014-2026): chess.com reclassified 10|0 as rapid on 2020-09-10, so each side is read on its own. Before (2014-2019): no detectable change (-0.131 accuracy points per year, 95% CI -0.264 to +0.001). After (2021-2026): no detectable change (+0.024 accuracy points per year, 95% CI -0.113 to +0.161). Across the break, a given rating played 0.35 points more accurately in 2021 than in 2019 (about 95% CI -0.81 to +1.52). One line across the whole span, for comparison: no detectable change (-0.001 accuracy points per year, 95% CI -0.042 to +0.041). A 1500 in 2014 played 0.51 points more accurately than a 1500 in 2026 (95% CI -0.32 to +1.34).
-- **chess.com rapid** (2014-2026): chess.com reclassified 10|0 as rapid on 2020-09-10, so each side is read on its own. Before (2014-2019): a given rating buys more accuracy each year (+0.166 accuracy points per year, 95% CI +0.025 to +0.307). After (2021-2026): no detectable change (+0.143 accuracy points per year, 95% CI -0.002 to +0.288). Across the break, a given rating played 1.32 points less accurately in 2021 than in 2019 (about 95% CI -2.61 to -0.03), worth very roughly -220 rating points. One line across the whole span, for comparison: no detectable change (+0.002 accuracy points per year, 95% CI -0.055 to +0.060). A 1500 in 2014 played 0.24 points less accurately than a 1500 in 2026 (95% CI -1.20 to +0.73).
-- **Lichess blitz** (2014-2026): a given rating buys more accuracy each year (+0.095 accuracy points per year, 95% CI +0.049 to +0.142). A 1500 in 2014 played 1.65 points less accurately than a 1500 in 2026 (95% CI -2.53 to -0.78), worth very roughly -300 rating points (an order of magnitude only).
-- **Lichess rapid** (2018-2026): no detectable change (-0.014 accuracy points per year, 95% CI -0.098 to +0.070). A 1500 in 2018 played 0.15 points more accurately than a 1500 in 2026 (95% CI -0.77 to +1.07).
+- **chess.com blitz** (2014-2026): chess.com reclassified 10|0 as rapid on 2020-09-10, so each side is read on its own. Before (2014-2019): no detectable change (-0.131 accuracy points per year, 95% interval -0.264 to +0.001). After (2021-2026): no detectable change (+0.024 accuracy points per year, 95% interval -0.113 to +0.161). Across the break, a given rating played 0.35 points more accurately in 2021 than in 2019 (about 95% interval -0.81 to +1.52). One line across the whole span, for comparison: no detectable change (-0.001 accuracy points per year, 95% interval -0.042 to +0.041). A 1500 in 2014 played 0.51 points more accurately than a 1500 in 2026 (95% interval -0.32 to +1.34).
+- **chess.com rapid** (2014-2026): chess.com reclassified 10|0 as rapid on 2020-09-10, so each side is read on its own. Before (2014-2019): a given rating buys more accuracy each year (+0.166 accuracy points per year, 95% interval +0.025 to +0.307). After (2021-2026): no detectable change (+0.143 accuracy points per year, 95% interval -0.002 to +0.288). Across the break, a given rating played 1.32 points less accurately in 2021 than in 2019 (about 95% interval -2.61 to -0.03), worth very roughly -220 rating points. One line across the whole span, for comparison: no detectable change (+0.002 accuracy points per year, 95% interval -0.055 to +0.060). A 1500 in 2014 played 0.24 points less accurately than a 1500 in 2026 (95% interval -1.20 to +0.73).
+- **Lichess blitz** (2014-2026): a given rating buys more accuracy each year (+0.095 accuracy points per year, 95% interval +0.049 to +0.142). A 1500 in 2014 played 1.65 points less accurately than a 1500 in 2026 (95% interval -2.53 to -0.78), worth very roughly -300 rating points (an order of magnitude only).
+- **Lichess rapid** (2018-2026): no detectable change (-0.014 accuracy points per year, 95% interval -0.098 to +0.070). A 1500 in 2018 played 0.15 points more accurately than a 1500 in 2026 (95% interval -0.77 to +1.07).
 
 Negative means ratings have become easier to reach: the same number buys less accurate play now. Every comparison holds the rating and the clock fixed; see *Year by year* for each year.
 
 #### 2. chess.com against Lichess
 
-At equal move accuracy in 2026, the Lichess rating sits this far from the chess.com one (Lichess minus chess.com, 95% bootstrap CI):
+At equal move accuracy in 2026, the Lichess rating sits this far from the chess.com one (Lichess minus chess.com, 95% bootstrap interval):
 
 | cadence   | chess.com 1000     | chess.com 1500      | chess.com 2000     |
 |:----------|:-------------------|:--------------------|:-------------------|
@@ -86,9 +96,9 @@ At equal move accuracy in 2026, the Lichess rating sits this far from the chess.
 - blitz: across 13 years with an interval the offset at 1500 ranged from -130 (2024) to +395 (2021).
 - rapid: across 8 years with an interval the offset at 1500 ranged from -80 (2020) to +740 (2018).
 
-**Caution.** These offsets do not agree with the conversion fitted on people who hold accounts on both sites (part 3): in the accuracy cross-check, equating minus linked accounts has a median of -305 rating points (from -380 to -90 over 5 comparisons). At chess.com 1500 the offset moves by a median of 145 points between consecutive years (largest 485). The cause is a shallow accuracy-against-rating curve: one accuracy point is worth only about 165-230 rating points, so ordinary sampling noise in accuracy becomes a large rating error. To convert a rating between the sites, use the linked-account conversion in part 3; read the offsets above as rough evidence of which way and how far the sites differ, not as a conversion.
+**Caution.** These offsets do not agree with the conversion fitted on people who hold accounts on both sites (section 3 of part 2): in the accuracy cross-check, equating minus linked accounts has a median of -305 rating points (from -380 to -90 over 5 comparisons). At chess.com 1500 the offset moves by a median of 145 points between consecutive years (largest 485). The cause is a shallow accuracy-against-rating curve: one accuracy point is worth only about 165-230 rating points, so ordinary sampling noise in accuracy becomes a large rating error. To convert a rating between the sites, use the linked-account conversion in section 3 of part 2; read the offsets above as rough evidence of which way and how far the sites differ, not as a conversion.
 
-This is *accuracy equating*: the engine judges both sites' moves the same way, so the rating on each site that produces the same accuracy is matched. It is an independent estimate, not a head count of players who play on both sites -- that is part 3.
+This is *accuracy equating*: the engine judges both sites' moves the same way, so the rating on each site that produces the same accuracy is matched. It is an independent estimate, not a head count of players who play on both sites, which is section 3 of part 2.
 
 #### 3. 2026 conversion formulas between the four pools
 
@@ -300,20 +310,20 @@ Equal accuracy is not equal standing in the pool: the claim is only that the two
 | Lichess same-month snapshots   | yes    |      7944 | Lichess rapid 51, Lichess blitz 51, both 51                                                 |                                                                                                                                                                                             |
 | linked accounts                | yes    |       611 | chess.com rapid 245, chess.com blitz 310, Lichess rapid 195, Lichess blitz 358, all four 93 | 726 links, 172 dropped (account closed, flagged or not found)                                                                                                                               |
 
-**Why this method.** Regressing one rating on the other answers a different question -- the *average* rating in the other pool of people at a given rating -- and is pulled toward the mean by everything that makes a person's two ratings disagree; the two regressions do not invert, so converting A to B and back does not return to A. That answer is still shown ("OLS slope", with its residual spread) as the typical-player prediction. The published conversion instead matches *percentiles* among the people who hold both ratings: the table matches them all (equipercentile linking, presmoothed, straight beyond the central 95%), the formula matches only the mean and spread (linear equating). Both are exact inverses of their reverse. A Deming fit with the RDs as error variances was the alternative; it assumes every difference between a person's two ratings is rating noise, but the residual spread below is several times the RDs -- most of it is genuine preference for a cadence or site -- so its slope is shown only as a sensitivity check.
+**Why this method.** Regressing one rating on the other answers a different question, the *average* rating in the other pool of people at a given rating, and is pulled toward the mean by everything that makes a person's two ratings disagree; the two regressions do not invert, so converting A to B and back does not return to A. That answer is still shown ("OLS slope", with its residual spread) as the typical-player prediction. The published conversion instead matches *percentiles* among the people who hold both ratings: the table matches them all (equipercentile linking, presmoothed, straight beyond the central 95%), the formula matches only the mean and spread (linear equating). Both are exact inverses of their reverse. A Deming fit with the RDs as error variances was the alternative; it assumes every difference between a person's two ratings is rating noise, but the residual spread below is several times the RDs (most of it is genuine preference for a cadence or site), so its slope is shown only as a sensitivity check.
 
 **Outliers.** Before fitting, pairs further than 4 robust standard deviations from a median/MAD line are dropped (mostly wrong or stale links: ratings 800+ points apart where nearly everyone is within 200). The count per pair is in the table below; the dropped points are drawn as open circles in the figure.
 
 **The fits:**
 
-| pair                              | source                |   people |   outliers dropped |     r | formula slope (95% CI)   |   Deming slope |   OLS slope |   residual SD | straight line OK   |
-|:----------------------------------|:----------------------|---------:|-------------------:|------:|:-------------------------|---------------:|------------:|--------------:|:-------------------|
-| chess.com rapid → chess.com blitz | current-rating survey |     1642 |                  5 | 0.898 | 1.081 (1.057 to 1.103)   |          1.108 |       0.971 |           230 | no (max bend 100)  |
-| Lichess rapid → Lichess blitz     | current-rating survey |     5294 |                 49 | 0.934 | 1.047 (1.035 to 1.059)   |          1.064 |       0.977 |           132 | yes (max bend 20)  |
-| chess.com rapid → Lichess rapid   | linked accounts       |      114 |                  2 | 0.889 | 0.678 (0.623 to 0.739)   |          0.634 |       0.603 |           164 | yes (max bend 20)  |
-| chess.com blitz → Lichess blitz   | linked accounts       |      195 |                  1 | 0.936 | 0.627 (0.598 to 0.659)   |          0.603 |       0.587 |           117 | yes (max bend 25)  |
-| chess.com rapid → Lichess blitz   | linked accounts       |      166 |                  0 | 0.857 | 0.806 (0.740 to 0.873)   |          0.76  |       0.691 |           201 | yes (max bend 125) |
-| chess.com blitz → Lichess rapid   | linked accounts       |      112 |                  3 | 0.901 | 0.595 (0.541 to 0.648)   |          0.554 |       0.536 |           137 | yes (max bend 0)   |
+| pair                              | source                |   people |   outliers dropped |     r | formula slope (95% interval)   |   Deming slope |   OLS slope |   residual SD | straight line OK   |
+|:----------------------------------|:----------------------|---------:|-------------------:|------:|:-------------------------------|---------------:|------------:|--------------:|:-------------------|
+| chess.com rapid → chess.com blitz | current-rating survey |     1642 |                  5 | 0.898 | 1.081 (1.057 to 1.103)         |          1.108 |       0.971 |           230 | no (max bend 100)  |
+| Lichess rapid → Lichess blitz     | current-rating survey |     5294 |                 49 | 0.934 | 1.047 (1.035 to 1.059)         |          1.064 |       0.977 |           132 | yes (max bend 20)  |
+| chess.com rapid → Lichess rapid   | linked accounts       |      114 |                  2 | 0.889 | 0.678 (0.623 to 0.739)         |          0.634 |       0.603 |           164 | yes (max bend 20)  |
+| chess.com blitz → Lichess blitz   | linked accounts       |      195 |                  1 | 0.936 | 0.627 (0.598 to 0.659)         |          0.603 |       0.587 |           117 | yes (max bend 25)  |
+| chess.com rapid → Lichess blitz   | linked accounts       |      166 |                  0 | 0.857 | 0.806 (0.740 to 0.873)         |          0.76  |       0.691 |           201 | yes (max bend 125) |
+| chess.com blitz → Lichess rapid   | linked accounts       |      112 |                  3 | 0.901 | 0.595 (0.541 to 0.648)         |          0.554 |       0.536 |           137 | yes (max bend 0)   |
 
 The relation bends noticeably for: chess.com rapid → chess.com blitz. There the straight formula is a compromise and the equipercentile table, which follows the bend, is the conversion to use.
 
@@ -351,7 +361,7 @@ The relation bends noticeably for: chess.com rapid → chess.com blitz. There th
 | Lichess rapid → Lichess blitz     |     1500 | current-rating survey |        1420 | linked accounts           |    1443 |            170 |                      23 |
 | Lichess rapid → Lichess blitz     |     2000 | current-rating survey |        1938 | linked accounts           |    1948 |            170 |                      10 |
 
-**Accuracy cross-check.** The same-cadence cross-site conversion from linked accounts, against the Lichess rating that plays as accurately in 2026 (part 2). The two use disjoint evidence -- people who play on both sites, versus how well each site's players move -- so agreement is meaningful and disagreement is a warning about one of them.
+**Accuracy cross-check.** The same-cadence cross-site conversion from linked accounts, against the Lichess rating that plays as accurately in 2026 (section 2 of part 2). The two use disjoint evidence, people who play on both sites, versus how well each site's players move, so agreement is meaningful and disagreement is a warning about one of them.
 
 | cadence   |   chess.com rating |   Lichess, linked accounts | Lichess, accuracy equating   | equating minus linked   |
 |:----------|-------------------:|---------------------------:|:-----------------------------|:------------------------|
@@ -468,21 +478,6 @@ Share of chess.com sides carrying a reported accuracy:
 
 Where both numbers exist (n = 1185), the recomputed accuracy tracks chess.com's (Pearson r = 0.72, Spearman rho = 0.79): the instrument measures the same thing on a different scale (mean 87.3 here against 74.6 reported).
 
-### What this cannot tell you
-
-- **Survivorship, worse the further back.** Old games can only be read from accounts that still exist. Players who quit and closed their account are invisible, and a 2014 sample is more filtered than a 2025 one.
-- **Activity weighting.** The crawler walks the opponent graph, so a player with a hundred games that month is likelier to be sampled than one with three. The sample describes the opposition you would actually meet at a rating, not a uniform draw over accounts.
-- **Clustered sampling.** Each account's month is read newest first, so games bunch towards the end of the month and around a few very active accounts and their opponents. Errors are clustered by player, which covers repeated players but not whole communities, so a single year can move by a point or two for no reason; read the trend, not one year.
-- **Accuracy is not strength.** It rewards quiet, forcing and simplified positions. If the *style* of play at a rating changed -- more theory, sharper openings, more time trouble -- accuracy moves without strength moving.
-- **One engine, one depth.** Stockfish at depth 12 makes the scale identical across years and sites, which is what the comparison needs; the absolute numbers are not chess.com accuracies and should not be quoted as such.
-- **Cadence boundaries moved.** chess.com reclassified 10|0 from blitz to rapid on 2020-09-10, seeding movers' rapid ratings from blitz. The clock control, the stable-controls check and the before/after trends address the time controls, but the *players* who followed 10|0 into rapid changed that pool's composition, which no control removes.
-- **Lichess blitz dipped in 2020-2021 and partly recovered.** The year effect drops to -2.22 (2020) and -2.23 (2021) from -1.53 (2019), then eases to -0.88 (2022) -- a swing Lichess rapid does not show over the same years (+0.27, -0.75), run on the same Glicko-2 engine at the same dates. A dip followed by partial recovery, confined to one cadence, argues against a sitewide rating-system change and toward a composition effect specific to blitz -- plausibly the covid-era boom in casual play, which would land hardest on the cadence beginners use most. The crawl holds sample size roughly constant across years by design (549 and 484 players in 2020 and 2021, in line with other years), so this reading is a hypothesis, not something the design can confirm or rule out.
-- **Lichess rapid only exists from 2018,** and began ([2017-12-01](https://lichess.org/blog/Wh9KWiQAAI5JrKVn/introducing-rapid-ratings)) as a copy of each player's Classical rating. Before it, the Lichess API labels 10+0 games "rapid" by today's speed rules while their rating is a Classical one; those rows are excluded, not relabelled. Lichess also estimated game length as base + 30 × increment before 2015-04-24 (40 × since), so a few early games sit in a different cadence than they were rated in.
-- **Rating systems changed.** Lichess's rating floor fell from 800 to 600 (2019-06-28) and to 400 (2023-03); its new accounts start with a larger RD since September 2020; and a first-move advantage entered its Glicko-2 in November 2025 ([changelog](https://lichess.org/page/changelog-2025)). chess.com lets new accounts pick a starting rating. A year effect is the combined result of pool composition and such administrative changes, which this design cannot separate; the ratings-1000-and-up check keeps clear of the floors.
-- **Linked accounts are self-selected.** Only people who declare their chess.com account on Lichess enter the cross-site conversion, and they are likely more serious and more active than average.
-- **The rating survey is a cross-section, not a panel.** It pairs each person's current ratings; it says how the pools relate in the survey year, not how any person's ratings evolved.
-- **Equal accuracy is not equal rating.** The site comparison equates move quality, not results against a common opponent; the conversion formulas equate people, not moves. Where the two agree, both are more credible.
-
 ## Part 3. The first study, and what chess.com's 2020 reclassification did to it
 
 **The first version.** The study began as a chess.com-only comparison of 2018-2019 with 2024-2025, ratings 600-2200, one regression per cadence (`accuracy ~ era + rating + rating²`, no clock term). On its first, small sample (1,507 player-observations) it found that players of the same rating played worse in 2024-2025: -1.34 accuracy points in blitz and -1.39 in rapid, worth very roughly -350 and -230 rating points. The reading was that chess.com ratings had become easier to reach. **That conclusion was wrong,** or at least not supported.
@@ -519,6 +514,21 @@ The regression alone cannot fully repair the comparison, because the two periods
 ![the first study, redrawn](figures/first_study_redrawn.png)
 
 **What replaced it.** Parts 1 and 2 hold the clock fixed (part 1 by construction, part 2 by regression and by a check restricted to time controls chess.com never reclassified), and part 2 fits chess.com on each side of the break. What survives is much smaller than the first study's headline.
+
+## Limits
+
+- **Survivorship, worse the further back.** Old games can only be read from accounts that still exist. Players who quit and closed their account are invisible, and a 2014 sample is more filtered than a 2025 one.
+- **Activity weighting.** The crawler walks the opponent graph, so a player with a hundred games that month is likelier to be sampled than one with three. The sample describes the opposition you would actually meet at a rating, not a uniform draw over accounts.
+- **Clustered sampling.** Each account's month is read newest first, so games bunch towards the end of the month and around a few very active accounts and their opponents. Errors are clustered by player, which covers repeated players but not whole communities, so a single year can move by a point or two for no reason; read the trend, not one year.
+- **Accuracy is not strength.** It rewards quiet, forcing and simplified positions. If the *style* of play at a rating changed (more theory, sharper openings, more time trouble), accuracy moves without strength moving.
+- **One engine, one depth.** Stockfish at depth 12 makes the scale identical across years and sites, which is what the comparison needs; the absolute numbers are not chess.com accuracies and should not be quoted as such.
+- **Cadence boundaries moved.** chess.com reclassified 10|0 from blitz to rapid on 2020-09-10, seeding movers' rapid ratings from blitz. The clock control, the stable-controls check and the before/after trends address the time controls, but the *players* who followed 10|0 into rapid changed that pool's composition, which no control removes.
+- **Lichess blitz dipped in 2020-2021 and partly recovered.** The year effect drops to -2.22 (2020) and -2.23 (2021) from -1.53 (2019), then eases to -0.88 (2022). Lichess rapid does not show that swing over the same years (+0.27, -0.75), and it runs on the same Glicko-2 engine at the same dates. A dip followed by partial recovery, confined to one cadence, argues against a sitewide rating-system change and toward a composition effect specific to blitz, plausibly the covid-era boom in casual play, which would land hardest on the cadence beginners use most. The crawl holds sample size roughly constant across years by design (549 and 484 players in 2020 and 2021, in line with other years), so this reading is a hypothesis, not something the design can confirm or rule out.
+- **Lichess rapid only exists from 2018,** and began ([2017-12-01](https://lichess.org/blog/Wh9KWiQAAI5JrKVn/introducing-rapid-ratings)) as a copy of each player's Classical rating. Before it, the Lichess API labels 10+0 games "rapid" by today's speed rules while their rating is a Classical one; those rows are excluded, not relabelled. Lichess also estimated game length as base + 30 × increment before 2015-04-24 (40 × since), so a few early games sit in a different cadence than they were rated in.
+- **Rating systems changed.** Lichess's rating floor fell from 800 to 600 (2019-06-28) and to 400 (2023-03); its new accounts start with a larger RD since September 2020; and a first-move advantage entered its Glicko-2 in November 2025 ([changelog](https://lichess.org/page/changelog-2025)). chess.com lets new accounts pick a starting rating. A year effect is the combined result of pool composition and such administrative changes, which this design cannot separate; the ratings-1000-and-up check keeps clear of the floors.
+- **Linked accounts are self-selected.** Only people who declare their chess.com account on Lichess enter the cross-site conversion, and they are likely more serious and more active than average.
+- **The rating survey is a cross-section, not a panel.** It pairs each person's current ratings; it says how the pools relate in the survey year, not how any person's ratings evolved.
+- **Equal accuracy is not equal rating.** The site comparison equates move quality, not results against a common opponent; the conversion formulas equate people, not moves. Where the two agree, both are more credible.
 
 ## Files
 

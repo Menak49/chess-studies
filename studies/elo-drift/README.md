@@ -16,12 +16,12 @@ engine. It asks three questions:
 3. The 2026 conversion: formulas and tables between chess.com rapid, chess.com
    blitz, Lichess rapid and Lichess blitz.
 
-The deliverable is [`reports/findings.md`](reports/findings.md), written entirely
+The deliverable is [`reports/report.md`](reports/report.md), written entirely
 from the data by the `report` command.
 
 ## Main results
 
-Full detail, tables and caveats are in [`reports/findings.md`](reports/findings.md).
+Full detail, tables and caveats are in [`reports/report.md`](reports/report.md).
 Numbers below are accuracy points per year at a fixed rating. A negative trend
 would mean the same rating buys less accurate play now.
 
@@ -184,9 +184,9 @@ whose engine dies starts a fresh one. `--workers` sets the parallelism (lower it
 a machine short of memory). `--limit N` spends a fixed engine budget on a subsample
 spread evenly across the design.
 
-### The single-clock corpus (part 1 of the findings)
+### The single-clock corpus (part 1 of the report)
 
-The findings open with a simple comparison on one clock per pool: 3+0 blitz, and
+The report opens with a simple comparison on one clock per pool: 3+0 blitz, and
 rapid at 15+10 on chess.com or 10+0 on Lichess (almost nobody under 2000 plays 15+10
 there). No clock correction is needed. This part has its own corpus, kept apart from
 the main one:
@@ -205,14 +205,14 @@ that the main crawl had already met. The same one-Lichess-job rule applies.
 
 ### The report
 
-`report` builds the estimation sample, runs every comparison and writes the findings
+`report` builds the estimation sample, runs every comparison and writes the report
 in three parts: the single-clock comparison, the full corpus with the clock
 controlled, and the first version of the study with how chess.com's 2020
 reclassification of 10|0 distorted it. The first study's chart is redrawn there and
 flagged as not the original. The outputs are:
 
 ```
-studies/elo-drift/reports/findings.md      # the answers, with method and caveats
+studies/elo-drift/reports/report.md        # the answers, with method and caveats
 studies/elo-drift/reports/tables/*.csv     # every table behind them, full precision
 studies/elo-drift/reports/figures/*.png    # accuracy by year, site offsets, conversions
 ```
@@ -230,7 +230,7 @@ src/elo_drift/
                       and the focus-clock filter of the single-clock corpus
   conversion/         the 2026 rating survey and cross-site account links
   analysis/           estimation sample, yearly models, site equating,
-                      conversion fits, figures, findings note
+                      conversion fits, figures, report
 tests/                unit tests, no network and no engine required
 reports/              the deliverable
 ```

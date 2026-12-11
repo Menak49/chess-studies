@@ -47,7 +47,7 @@ SEED = 20142026
 class ReportArtifacts:
     """Everything a run produced, so the caller can point at it."""
 
-    findings: Path
+    report: Path
     tables: dict[str, Path]
     figures: dict[str, Path]
 
@@ -133,10 +133,10 @@ def generate_report(
         ),
     }
 
-    findings_path = output_root / "findings.md"
-    findings_path.write_text(render_findings(results, tables, figures), encoding="utf-8")
-    logger.info("report written to %s", findings_path)
-    return ReportArtifacts(findings=findings_path, tables=tables, figures=figures)
+    report_path = output_root / "report.md"
+    report_path.write_text(render_report(results, tables, figures), encoding="utf-8")
+    logger.info("report written to %s", report_path)
+    return ReportArtifacts(report=report_path, tables=tables, figures=figures)
 
 
 def compute(
@@ -188,7 +188,7 @@ def _focus_figures(results: Results, figures_dir: Path) -> dict[str, Path]:
             figures_dir / "focus_accuracy_by_year.png",
             title="Part 1: what a rating bought on one clock, year by year",
             subtitle="3+0 blitz, and 15+10 (chess.com) or 10+0 (Lichess) rapid, so the clock is the same every year. Engine-recomputed "
-            "move accuracy of a player at a fixed rating. Bands: 95% CI, clustered by player.",
+            "move accuracy of a player at a fixed rating. Bands: 95% interval, clustered by player.",
             panel_labels=config.FOCUS_CLOCK_LABELS,
             mark_break=False,
         ),
@@ -252,7 +252,7 @@ def _sources_frame(conversions: conversion.ConversionResults) -> pd.DataFrame:
 # -- narrative --------------------------------------------------------------
 
 
-def render_findings(results: Results, tables: dict[str, Path], figures: dict[str, Path]) -> str:
+def render_report(results: Results, tables: dict[str, Path], figures: dict[str, Path]) -> str:
     first, last = config.YEARS[0], config.YEARS[-1]
     full_corpus = [
         _title_block(results),
@@ -267,18 +267,154 @@ def render_findings(results: Results, tables: dict[str, Path], figures: dict[str
         _robustness_section(results, figures),
         _bands_section(results),
         _instrument_section(results, figures),
-        _caveats_section(),
     ]
     sections = [
         f"# What does a chess rating buy? chess.com and Lichess, {first}-{last}\n",
+        _in_short(results),
+        "The [README](../README.md) gives the design and the commands.\n",
         _overview(),
         _part_one(results, figures),
         "## Part 2. The full corpus: every cadence, with the clock controlled\n",
         *(_demote(section) for section in full_corpus),
         _part_three(results, figures),
+        _caveats_section(),
         _files_section(tables, figures),
     ]
     return "\n".join(section.rstrip() + "\n" for section in sections)
+
+
+def _in_short(results: Results) -> str:
+    """The headline of each part in a few bullets, every number read from the results."""
+    bullets = [
+        _short_focus(results),
+        _short_trends(results),
+        _short_sites(results),
+        _short_conversion(results),
+        _short_first_study(results),
+    ]
+    bullets = [bullet for bullet in bullets if bullet]
+    if not bullets:
+        return ""
+    return "## In short\n\n" + "\n".join(f"- {bullet}" for bullet in bullets) + "\n"
+
+
+def _short_focus(results: Results) -> str | None:
+    if results.focus is None or results.focus.trends.empty:
+        return None
+    trends = results.focus.trends
+    moved = [
+        parts.focus_pool(row.platform, row.time_class)
+        for row in trends.itertuples()
+        if yearly.verdict(pd.Series(row._asdict())) != "no detectable change"
+    ]
+    first, last = int(trends["first_year"].min()), int(trends["last_year"].max())
+    if not moved:
+        return (
+            f"**On a fixed clock, nothing moved.** At 3+0 blitz and at one rapid clock per site, none of the "
+            f"{_count(len(trends))} pools shows a detectable change in the accuracy a rating buys between {first} and {last}."
+        )
+    return (
+        f"**On a fixed clock, few pools moved.** At 3+0 blitz and at one rapid clock per site, only "
+        f"{_join(moved)} shows a detectable change between {first} and {last}."
+    )
+
+
+def _short_trends(results: Results) -> str | None:
+    if results.trends.empty:
+        return None
+    main = results.trends[results.trends["specification"] == "main"]
+    moved = [row for row in main.itertuples() if yearly.verdict(pd.Series(row._asdict())) != "no detectable change"]
+    if not moved:
+        return f"**With every clock mixed, no pool moves either.** None of the {_count(len(main))} pools shows a detectable trend."
+    sentences = []
+    for row in moved:
+        label = _pool_label(row.platform, row.time_class)
+        first = _first_year_effect(results.effects, row.platform, row.time_class)
+        if first is None:
+            sentences.append(f"{label} changes by {row.trend_per_year:+.3f} accuracy points a year.")
+            continue
+        sentences.append(
+            f"A {label} {yearly.REFERENCE_RATINGS[1]} scored {abs(first.effect):.2f} accuracy points "
+            f"{'higher' if first.effect > 0 else 'lower'} in {first.year} than in {first.reference_year} "
+            f"(95% interval {first.ci_low:+.2f} to {first.ci_high:+.2f})."
+        )
+    easier = [row for row in moved if row.trend_per_year < 0]
+    direction = (
+        "ratings there got harder to reach, not easier"
+        if not easier
+        else "ratings there got easier to reach"
+        if len(easier) == len(moved)
+        else "in both directions"
+    )
+    others = len(main) - len(moved)
+    return (
+        f"**With every clock mixed, only {_join([_pool_label(r.platform, r.time_class) for r in moved])} "
+        f"{'moves' if len(moved) == 1 else 'move'}, and {direction}.** " + " ".join(sentences)
+        + (f" The other {_count(others)} {'pool shows' if others == 1 else 'pools show'} no detectable trend." if others else "")
+    )
+
+
+def _short_sites(results: Results) -> str | None:
+    at = sites.offsets_at(results.offsets)
+    swing = _year_to_year_swing(at) if not at.empty else None
+    if swing is None:
+        return None
+    return (
+        "**Accuracy is too noisy to convert a rating from one site to the other.** The Lichess offset at chess.com "
+        f"{yearly.REFERENCE_RATINGS[1]} moves by a median of {_rating(swing[0])} points from one year to the next. "
+        "The conversion uses people who hold an account on both sites instead."
+    )
+
+
+def _short_conversion(results: Results) -> str | None:
+    table = results.conversion_table
+    if table.empty:
+        return None
+    rating = 1200
+    pairs = [("chess.com rapid", "Lichess rapid"), ("chess.com blitz", "Lichess blitz")]
+    found, higher = [], []
+    for source, target in pairs:
+        row = table[(table["from"] == source) & (table["to"] == target) & (table["rating"] == rating)]
+        if not row.empty and np.isfinite(row.iloc[0]["equivalent"]):
+            equivalent = float(row.iloc[0]["equivalent"])
+            found.append(f"a {source} {rating} is about a {target} {_rating(equivalent)}")
+            higher.append(equivalent > rating)
+    if not found:
+        return None
+    text = "; ".join(found)
+    if all(higher):
+        return f"**In {config.CONVERSION_YEAR}, Lichess ratings run higher at this level:** {text}."
+    return f"**{config.CONVERSION_YEAR} conversion, from people with an account on both sites:** {text}."
+
+
+def _short_first_study(results: Results) -> str | None:
+    gaps = results.first_study.gaps
+    rows = gaps[(gaps["time_class"] == "rapid") & (gaps["specification"] == "stable")] if not gaps.empty else gaps
+    if rows.empty:
+        return None
+    stable = rows.iloc[0]
+    gone = stable["ci_low"] <= 0 <= stable["ci_high"]
+    return (
+        "**The first version of the study was wrong.** It found that chess.com ratings had become easier to "
+        "reach. chess.com moved 10|0 from blitz to rapid in 2020, and once only the time controls that never "
+        "changed class are compared, the rapid gap "
+        + (
+            f"disappears ({stable['gap']:+.2f}, 95% interval {stable['ci_low']:+.2f} to {stable['ci_high']:+.2f})."
+            if gone
+            else f"shrinks to {stable['gap']:+.2f} (95% interval {stable['ci_low']:+.2f} to {stable['ci_high']:+.2f})."
+        )
+    )
+
+
+def _count(number: int) -> str:
+    words = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+    return words[number] if 0 <= number < len(words) else str(number)
+
+
+def _join(labels: list[str]) -> str:
+    if len(labels) <= 1:
+        return "".join(labels)
+    return ", ".join(labels[:-1]) + " and " + labels[-1]
 
 
 def _demote(section: str) -> str:
@@ -323,7 +459,7 @@ def _headline_years(results: Results) -> str:
         label = _pool_label(row.platform, row.time_class)
         single = (
             f"{yearly.verdict(pd.Series(row._asdict()))} ({row.trend_per_year:+.3f} accuracy points per year, "
-            f"95% CI {row.ci_low:+.3f} to {row.ci_high:+.3f})"
+            f"95% interval {row.ci_low:+.3f} to {row.ci_high:+.3f})"
         )
         segments = _break_segments(results.trends, row.platform, row.time_class)
         if segments is None:
@@ -335,7 +471,7 @@ def _headline_years(results: Results) -> str:
             text += (
                 f" A {yearly.REFERENCE_RATINGS[1]} in {first.year} played {abs(first.effect):.2f} points "
                 f"{'more' if first.effect > 0 else 'less'} accurately than a {yearly.REFERENCE_RATINGS[1]} in "
-                f"{first.reference_year} (95% CI {first.ci_low:+.2f} to {first.ci_high:+.2f})"
+                f"{first.reference_year} (95% interval {first.ci_low:+.2f} to {first.ci_high:+.2f})"
             )
             if np.isfinite(first.rating_points_equivalent) and first.p_value < 0.05:
                 text += (
@@ -385,7 +521,7 @@ def _break_text(segments: dict[str, pd.Series], effects: pd.DataFrame, main, sin
     for when, row in (("Before", before), ("After", after)):
         parts.append(
             f"{when} ({int(row['first_year'])}-{int(row['last_year'])}): {yearly.verdict(row)} "
-            f"({row['trend_per_year']:+.3f} accuracy points per year, 95% CI {row['ci_low']:+.3f} to {row['ci_high']:+.3f})."
+            f"({row['trend_per_year']:+.3f} accuracy points per year, 95% interval {row['ci_low']:+.3f} to {row['ci_high']:+.3f})."
         )
     step = _break_step(effects, main.platform, main.time_class)
     if step is not None:
@@ -413,7 +549,7 @@ def _break_step(effects: pd.DataFrame, platform: str, time_class: str) -> str | 
         return None
     text = (
         f"Across the break, a given rating played {abs(step):.2f} points {'more' if step > 0 else 'less'} accurately "
-        f"in {first_after} than in {last_before} (about 95% CI {step - 1.96 * error:+.2f} to {step + 1.96 * error:+.2f})"
+        f"in {first_after} than in {last_before} (about 95% interval {step - 1.96 * error:+.2f} to {step + 1.96 * error:+.2f})"
     )
     points = after["rating_points_equivalent"] - before["rating_points_equivalent"]
     if np.isfinite(points) and abs(step) > 1.96 * error:
@@ -455,7 +591,7 @@ def _headline_sites(results: Results) -> str:
     latest = at[at["year"] == year]
     lines.append(
         f"At equal move accuracy in {year}, the Lichess rating sits this far from the chess.com one "
-        "(Lichess minus chess.com, 95% bootstrap CI):\n"
+        "(Lichess minus chess.com, 95% bootstrap interval):\n"
     )
     table = latest.assign(
         cadence=latest["time_class"],
@@ -470,7 +606,7 @@ def _headline_sites(results: Results) -> str:
     lines.append(
         "\nThis is *accuracy equating*: the engine judges both sites' moves the same way, so the rating on each "
         "site that produces the same accuracy is matched. It is an independent estimate, not a head count of "
-        "players who play on both sites -- that is part 3."
+        "players who play on both sites, which is section 3 of part 2."
     )
     return "\n".join(lines) + "\n"
 
@@ -543,14 +679,14 @@ def _equating_caveat(results: Results, at: pd.DataFrame) -> str:
     disagrees = len(gaps) > 0 and float(gaps.abs().max()) > conversion.AGREEMENT_TOLERANCE
     if len(gaps) and disagrees:
         sentences.append(
-            "These offsets do not agree with the conversion fitted on people who hold accounts on both sites (part 3): in the "
+            "These offsets do not agree with the conversion fitted on people who hold accounts on both sites (section 3 of part 2): in the "
             f"accuracy cross-check, equating minus linked accounts has a median of {_rating(float(gaps.median()), signed=True)} "
             f"rating points (from {_rating(float(gaps.min()), signed=True)} to {_rating(float(gaps.max()), signed=True)} "
             f"over {len(gaps)} comparisons)."
         )
     elif len(gaps):
         sentences.append(
-            "These offsets agree with the conversion fitted on people who hold accounts on both sites (part 3) to within "
+            "These offsets agree with the conversion fitted on people who hold accounts on both sites (section 3 of part 2) to within "
             f"{_rating(float(gaps.abs().max()))} rating points in the accuracy cross-check."
         )
     swing = _year_to_year_swing(at)
@@ -569,7 +705,7 @@ def _equating_caveat(results: Results, at: pd.DataFrame) -> str:
     if not sentences:
         return ""
     advice = (
-        "To convert a rating between the sites, use the linked-account conversion in part 3; read the offsets above "
+        "To convert a rating between the sites, use the linked-account conversion in section 3 of part 2; read the offsets above "
         "as rough evidence of which way and how far the sites differ, not as a conversion."
         if len(gaps)
         else "Read the offsets above as rough evidence of which way and how far the sites differ, not as a conversion."
@@ -865,8 +1001,8 @@ def _conversion_section(results: Results, figures: dict[str, Path]) -> str:
         "outliers bend the line there).\n",
         "**Sources:**\n",
         _markdown(_source_view(results.sources)),
-        "\n**Why this method.** Regressing one rating on the other answers a different question -- the *average* "
-        "rating in the other pool of people at a given rating -- and is pulled toward the mean by everything that "
+        "\n**Why this method.** Regressing one rating on the other answers a different question, the *average* "
+        "rating in the other pool of people at a given rating, and is pulled toward the mean by everything that "
         "makes a person's two ratings disagree; the two regressions do not invert, so converting A to B and back "
         "does not return to A. That answer is still shown (\"OLS slope\", with its residual spread) as the "
         "typical-player prediction. The published conversion instead matches *percentiles* among the people who "
@@ -874,7 +1010,7 @@ def _conversion_section(results: Results, figures: dict[str, Path]) -> str:
         "central 95%), the formula matches only the mean and spread (linear equating). Both are exact inverses of "
         "their reverse. A Deming fit with the RDs as error variances was the alternative; it assumes every "
         "difference between a person's two ratings is rating noise, but the residual spread below is several "
-        "times the RDs -- most of it is genuine preference for a cadence or site -- so its slope is shown only as a "
+        "times the RDs (most of it is genuine preference for a cadence or site), so its slope is shown only as a "
         "sensitivity check.\n",
         f"**Outliers.** Before fitting, pairs further than {conversion.OUTLIER_ROBUST_SDS:.0f} robust standard "
         "deviations from a median/MAD line are dropped (mostly wrong or stale links: ratings 800+ points apart "
@@ -893,7 +1029,7 @@ def _conversion_section(results: Results, figures: dict[str, Path]) -> str:
             "people": forward["people"],
             "outliers dropped": forward["outliers_dropped"],
             "r": forward["correlation"].round(3),
-            "formula slope (95% CI)": [
+            "formula slope (95% interval)": [
                 f"{s:.3f} ({lo:.3f} to {hi:.3f})" for s, lo, hi in zip(forward["slope"], forward["slope_ci_low"], forward["slope_ci_high"])
             ],
             "Deming slope": forward["deming_slope"].round(3),
@@ -1027,8 +1163,8 @@ def _accuracy_check_text(check: pd.DataFrame) -> str:
     )
     return (
         f"\n**Accuracy cross-check.** The same-cadence cross-site conversion from linked accounts, against the Lichess "
-        f"rating that plays as accurately in {config.CONVERSION_YEAR} (part 2). The two use disjoint evidence -- "
-        "people who play on both sites, versus how well each site's players move -- so agreement is meaningful and "
+        f"rating that plays as accurately in {config.CONVERSION_YEAR} (section 2 of part 2). The two use disjoint evidence, "
+        "people who play on both sites, versus how well each site's players move, so agreement is meaningful and "
         "disagreement is a warning about one of them.\n\n"
         + _markdown(
             view.rename(
@@ -1110,7 +1246,7 @@ def _instrument_section(results: Results, figures: dict[str, Path]) -> str:
 def _caveats_section() -> str:
     return "\n".join(
         [
-            "## What this cannot tell you\n",
+            "## Limits\n",
             "- **Survivorship, worse the further back.** Old games can only be read from accounts that still exist. "
             "Players who quit and closed their account are invisible, and a 2014 sample is more filtered than a "
             "2025 one.",
@@ -1122,7 +1258,7 @@ def _caveats_section() -> str:
             "which covers repeated players but not whole communities, so a single year can move by a point or two "
             "for no reason; read the trend, not one year.",
             "- **Accuracy is not strength.** It rewards quiet, forcing and simplified positions. If the *style* of "
-            "play at a rating changed -- more theory, sharper openings, more time trouble -- accuracy moves without "
+            "play at a rating changed (more theory, sharper openings, more time trouble), accuracy moves without "
             "strength moving.",
             f"- **One engine, one depth.** Stockfish at depth {config.ENGINE_DEPTH} makes the scale identical across "
             "years and sites, which is what the comparison needs; the absolute numbers are not chess.com accuracies "
@@ -1132,10 +1268,10 @@ def _caveats_section() -> str:
             "stable-controls check and the before/after trends address the time controls, but the *players* who "
             "followed 10|0 into rapid changed that pool's composition, which no control removes.",
             "- **Lichess blitz dipped in 2020-2021 and partly recovered.** The year effect drops to -2.22 (2020) "
-            "and -2.23 (2021) from -1.53 (2019), then eases to -0.88 (2022) -- a swing Lichess rapid does not show "
-            "over the same years (+0.27, -0.75), run on the same Glicko-2 engine at the same dates. A dip followed "
+            "and -2.23 (2021) from -1.53 (2019), then eases to -0.88 (2022). Lichess rapid does not show that swing "
+            "over the same years (+0.27, -0.75), and it runs on the same Glicko-2 engine at the same dates. A dip followed "
             "by partial recovery, confined to one cadence, argues against a sitewide rating-system change and "
-            "toward a composition effect specific to blitz -- plausibly the covid-era boom in casual play, which "
+            "toward a composition effect specific to blitz, plausibly the covid-era boom in casual play, which "
             "would land hardest on the cadence beginners use most. The crawl holds sample size roughly constant "
             "across years by design (549 and 484 players in 2020 and 2021, in line with other years), so this "
             "reading is a hypothesis, not something the design can confirm or rule out.",
@@ -1190,14 +1326,14 @@ def _part_one(results: Results, figures: dict[str, Path]) -> str:
         label = parts.focus_pool(row.platform, row.time_class)
         text = (
             f"- **{label}** ({row.first_year}-{row.last_year}): {yearly.verdict(pd.Series(row._asdict()))} "
-            f"({row.trend_per_year:+.3f} per year, 95% CI {row.ci_low:+.3f} to {row.ci_high:+.3f})."
+            f"({row.trend_per_year:+.3f} per year, 95% interval {row.ci_low:+.3f} to {row.ci_high:+.3f})."
         )
         first = _first_year_effect(focus.effects, row.platform, row.time_class)
         if first is not None:
             text += (
                 f" A rating of {yearly.REFERENCE_RATINGS[1]} in {first.year} played {abs(first.effect):.2f} points "
                 f"{'more' if first.effect > 0 else 'less'} accurately than the same rating in {first.reference_year} "
-                f"(95% CI {first.ci_low:+.2f} to {first.ci_high:+.2f})."
+                f"(95% interval {first.ci_low:+.2f} to {first.ci_high:+.2f})."
             )
         lines.append(text)
     lines.append(
@@ -1401,7 +1537,7 @@ def _p(value: float) -> str:
 
 
 def _relative(path: Path) -> str:
-    """Figures are linked relative to findings.md, which sits beside `figures/`."""
+    """Figures are linked relative to report.md, which sits beside `figures/`."""
     return f"{path.parent.name}/{path.name}"
 
 

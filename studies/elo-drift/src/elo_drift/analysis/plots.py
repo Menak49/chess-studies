@@ -113,7 +113,7 @@ def plot_accuracy_by_year(
         title,
         subtitle
         or "Engine-recomputed move accuracy of a player at a fixed rating, at a 5+0 blitz or 10+0 rapid clock. "
-        "Bands: 95% CI, clustered by player. A gap: no fit that year.",
+        "Bands: 95% interval, clustered by player. A gap: no fit that year.",
     )
     return _save(figure, output_path, end_labels=ends)
 
@@ -188,7 +188,7 @@ def plot_trend_robustness(trends: pd.DataFrame, output_path: Path) -> Path:
     _titles(
         figure,
         title,
-        "Linear trend in accuracy at a fixed rating, with 95% CI. Blue: the main model. "
+        "Linear trend in accuracy at a fixed rating, with 95% interval. Blue: the main model. "
         "Stable time controls exist only for chess.com.",
     )
     return _save(figure, output_path, header=NO_LEGEND_HEADER_INCHES)
@@ -229,7 +229,7 @@ def plot_site_offsets(offsets: pd.DataFrame, output_path: Path) -> Path:
         figure,
         title,
         "The Lichess rating that plays as accurately as a chess.com rating, minus that rating. "
-        f"Band: 95% bootstrap CI for chess.com {sorted(colours)[len(colours) // 2]}. "
+        f"Band: 95% bootstrap interval for chess.com {sorted(colours)[len(colours) // 2]}. "
         "A gap: no estimate that year.",
     )
     return _save(figure, output_path, end_labels=ends)

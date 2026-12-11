@@ -59,7 +59,7 @@ def full_run(tmp_path_factory):
 
 
 def test_a_full_run_writes_every_artefact(full_run):
-    assert full_run.findings.exists() and full_run.findings.stat().st_size > 0
+    assert full_run.report.exists() and full_run.report.stat().st_size > 0
     assert set(full_run.tables) == EXPECTED_TABLES
     assert set(full_run.figures) == EXPECTED_FIGURES
     for path in [*full_run.tables.values(), *full_run.figures.values()]:
@@ -67,7 +67,7 @@ def test_a_full_run_writes_every_artefact(full_run):
 
 
 def test_the_findings_answer_all_three_questions_and_name_their_method(full_run):
-    note = full_run.findings.read_text(encoding="utf-8")
+    note = full_run.report.read_text(encoding="utf-8")
     assert "### 1. Year by year" in note and "### 2. chess.com against Lichess" in note
     assert f"### 3. {config.CONVERSION_YEAR} conversion formulas" in note
     assert "Lichess blitz ≈" in note and "× chess.com rapid" in note
@@ -86,7 +86,7 @@ def test_the_conversion_table_is_written_in_every_direction(full_run):
 def test_missing_surveys_are_reported_not_fatal(tmp_path):
     evaluations = synthetic_evaluations(years=(2025, 2026), per_cell=80, seed=22)
     artifacts = run(tmp_path, evaluations, surveys=False)
-    note = artifacts.findings.read_text(encoding="utf-8")
+    note = artifacts.report.read_text(encoding="utf-8")
     assert "No conversion could be fitted" in note
     assert "**missing**" in note
     for path in [*artifacts.tables.values(), *artifacts.figures.values()]:
@@ -96,14 +96,14 @@ def test_missing_surveys_are_reported_not_fatal(tmp_path):
 def test_a_sample_too_thin_to_analyse_still_produces_a_report(tmp_path):
     """The state this project is in before the engine has scored much."""
     artifacts = run(tmp_path, frame([{"game_id": "g1", "username": "solo"}]), surveys=False)
-    assert artifacts.findings.exists()
+    assert artifacts.report.exists()
     for path in [*artifacts.tables.values(), *artifacts.figures.values()]:
         assert path.exists() and path.stat().st_size > 0
 
 
 def test_no_evaluations_file_at_all_still_produces_a_report(tmp_path):
     artifacts = run(tmp_path, None, surveys=True)
-    note = artifacts.findings.read_text(encoding="utf-8")
+    note = artifacts.report.read_text(encoding="utf-8")
     assert "No evaluated game has passed the inclusion rules yet" in note
     # The conversion does not need the engine and still runs.
     assert "Lichess blitz ≈" in note
