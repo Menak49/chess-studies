@@ -1,5 +1,22 @@
 # Do players learn opening traps? Lichess and chess.com, 2018-2025
 
+## In short
+
+- **Victims learned the Stafford Gambit.** After Eric Rosen's video in August
+  2020, the share of Lichess players who fall for it dropped from 27% to 16%
+  at 1200-1599 and from 14% to 7% at 1600-1999. Above 2000 almost nobody fell
+  for it, even before.
+- **It stayed popular anyway.** The share of players who answer 3.Nxe5 with
+  3...Nc6 went from about 5% in 2018 to over 50% in 2021 at 1200-1999, and was
+  still around 40% in 2025.
+- **Under 1200 the learning wears off.** On Lichess the fall rate went from 33%
+  to 21% in 2022, then back up to 25% by 2025.
+- **Rosen's Englund trap went the same way.** After its video, its fall rate
+  was divided by two or more at 1200-1999.
+- **Most traps that no video made famous barely moved.** Scholar's mate
+  catches 11 to 14% of victims under 1200, year after year. The Kieninger and
+  the Siberian caught more victims after the 2020 boom, not fewer.
+
 ## What a trap opening is
 
 A trap opening steers the game towards a position where the natural move loses.
@@ -60,30 +77,36 @@ hand: 5% in 2018, 34% in 2021, 19% in 2025.
 | 1600-1999 | 4.8% | 51.5% | 41.3% |
 | 2000+ | 2.6% | 35.2% | 27.1% |
 
+Each cell holds between 50,000 and 3.5 million games, so no 95% interval
+reaches more than 0.1 point either side of its rate.
+
 The frequency follows. At 1200-1599, the trap position appeared in 0.8 games
 out of 10,000 in 2018, and in 15 out of 10,000 at the peak in spring 2021.
 
 **Victims learned.** As the trap spread, fewer players fell for it.
 
-| Lichess, fall rate | 2018-19 | 2025 |
-|---|---|---|
-| <1200 | 33% | 25% |
-| 1200-1599 | 27% | 16% |
-| 1600-1999 | 14% | 7% |
-| 2000+ | 2-3% | 2% |
+| Lichess, fall rate | 2018-19 | 95% interval | 2025 | 95% interval |
+|---|---|---|---|---|
+| <1200 | 33.0% | 31.6-34.4 | 24.7% | 24.2-25.1 |
+| 1200-1599 | 27.0% | 26.5-27.6 | 16.1% | 15.9-16.2 |
+| 1600-1999 | 14.2% | 13.8-14.7 | 7.1% | 7.0-7.2 |
+| 2000+ | 2.8% | 2.3-3.4 | 1.7% | 1.6-1.8 |
 
 The drop came in 2020-2021, at the same time as the trap's popularity, and the
 fall rate has stayed down since. On chess.com, the 1200-1599 fall rate went
-from 22-31% before the video to 13-18% after it, though from fewer than 80
-games a year before 2020.
+from 26% before the video to 15% from a year after it, a drop of 11 points
+(95% interval 4 to 18). The before figure rests on only 171 games.
 
 **Three things stand out:**
 
 - **Learning depends on level.** At 1200-1999, the fall rate was roughly
   halved. Above 2000 there was nothing to learn: almost nobody fell for it,
   even in 2018.
-- **Under 1200, learning wears off.** The fall rate went down to 21% in 2022,
-  then back up to 25% by 2025, on both sites. New beginners keep arriving
+- **Under 1200, learning wears off.** On Lichess the fall rate went down to
+  21% in 2022 (95% interval 20.7-21.3), then back up to 24.7% by 2025
+  (24.2-25.1). chess.com points the same way, from 20% to 28%, but its 2025
+  figure rests on 85 games and its interval (20-39%) overlaps 2022's. New
+  beginners keep arriving
   without having seen the video, while the trap has become less common at
   their level. That fits a pool that renews itself, though this study does not
   test it directly.
@@ -102,6 +125,10 @@ case. Everyone has known it for a long time. Through 2018-2025:
   can be played under 1200, and 9-13% at 1200-1599.
 - **It works just as rarely**: 11-14% of victims under 1200 fall, 7-9% at
   1200-1599. On chess.com, 7-12% under 1200.
+
+With hundreds of thousands of games a year, the 95% intervals of these Lichess
+rates reach at most 0.2 point either side, and those of the chess.com rates
+under 1200 at most 0.5 point.
 
 The 2020 boom brought millions of beginners, and the fall rate under 1200 rose
 slightly in 2020-2021 (11% to 14%) before going back to 11%. A well-known trap
@@ -125,9 +152,15 @@ The months in between are left out. Entry rates cover all ratings.
 | Siberian trap (6...Qc7) | 2020 boom | 6.4% → 5.1% → 4.1% | 37% → 46% | 26% → 33% |
 | Noah's Ark (5...b5) | 2020 boom | 66.3% → 67.1% → 68.2% | 87% → 86% | 71% → 74% |
 
+The 95% interval of each change reaches at most 1.5 points either side, with
+three exceptions at 1200-1599, where the games are fewer: the Caro-Kann (+1.9,
+-0.5 to +4.4), the Kieninger (+1.9, 0.0 to +3.8) and the Siberian (+9.2, +2.7
+to +15.6). Every interval is in `before_after.csv`.
+
 - **Rosen's Englund trap** follows the Stafford: a wave after its video, and a
   fall rate divided by two or more at 1200-1999. On chess.com, the classic
-  Englund fall rate at 1200-1599 dropped from 47% to 22%.
+  Englund fall rate at 1200-1599 dropped from 47% to 22% (a drop of 25 points,
+  95% interval 19 to 30).
 - **Traps without a video of their own** barely moved, and for the Kieninger
   and the Siberian, victims fell *more* often after 2020. The likely reason is
   the boom itself: at the same rating, the new players were less experienced.
@@ -136,5 +169,31 @@ The months in between are left out. Entry rates cover all ratings.
   choice to set a trap. Its entry rate says nothing about the trap.
 
 Only five traps had enough games on chess.com: Stafford, both Englund lines,
-Blackburne Shilling and Scholar's mate. Each trap has its own figure in
-[figures/](figures/), and every number is in [tables/](tables/).
+Blackburne Shilling and Scholar's mate.
+
+## Limits
+
+- **Lichess files a game under the average rating of both players**, not the
+  victim's. Its 1200-1599 group holds some victims rated outside that range.
+  chess.com groups use the victim's own rating, so the two sites' groups do
+  not cover the same players.
+- **The Lichess intervals only measure chance.** The explorer counts every
+  game, so with millions of games they are a fraction of a point wide. They
+  say nothing about the pool changing under the numbers, which is the larger
+  doubt.
+- **A falling fall rate is not proof of learning.** Later setters may choose
+  their victims differently, and the boom changed who sits at a given rating.
+  The video traps fell much more than most traps dated by the boom alone,
+  which points to learning. The classic Englund fell too, though, and this
+  is a comparison, not an experiment.
+- **The chess.com sample follows setters.** Its victims are players who met a
+  setter, with at most 10 games per setter in a cell. Before 2020 the video
+  traps were rare there: fewer than 80 Stafford games a year.
+- **chess.com stops at 1799.** Its 1600-1999 group only holds 1600-1799.
+- **chess.com entry rates were read by hand** from its explorer, and have no
+  interval.
+- **A fall is a reply that leaves the setter two pawns up**, by Stockfish 19
+  at depth 20. Another threshold would give other levels.
+
+Each trap has its own figure in [figures/](figures/), and every number is in
+[tables/](tables/).
